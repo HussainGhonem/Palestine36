@@ -40,7 +40,6 @@ function renderDebugPanel() {
             <button class="action-btn" style="font-size:0.7rem; padding:4px 8px;" onclick="debugAddFervor(50)">+50 Fervor</button>
             <button class="action-btn" style="font-size:0.7rem; padding:4px 8px;" onclick="debugTriggerRevolution()">Trigger Revolution</button>
             <button class="action-btn" style="font-size:0.7rem; padding:4px 8px;" onclick="debugSpawnIntelRumor()">Spawn Intel Rumor</button>
-            <button class="action-btn" style="font-size:0.7rem; padding:4px 8px;" onclick="debugTriggerRandomEvent()">Trigger Event</button>
             <button class="action-btn" style="font-size:0.7rem; padding:4px 8px;" onclick="debugAdvanceYears(1)">Advance 1 Year</button>
             <button class="action-btn" style="font-size:0.7rem; padding:4px 8px; border-color:var(--danger);" onclick="debugKillCurrentRuler()">Kill Current Ruler</button>
         </div>
@@ -66,11 +65,6 @@ function debugTriggerRevolution() {
 function debugSpawnIntelRumor() {
     if (typeof simulateIntelligenceCases === 'function') simulateIntelligenceCases();
     if (typeof updateUI === 'function') updateUI();
-    renderDebugPanel();
-}
-
-function debugTriggerRandomEvent() {
-    if (typeof triggerRandomEvent === 'function') triggerRandomEvent();
     renderDebugPanel();
 }
 

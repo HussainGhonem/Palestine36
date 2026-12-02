@@ -14,8 +14,17 @@ function setSpeed(s) {
 
     clearInterval(game.timer);
     if (game.speed > 0) {
-        game.timer = setInterval(simulateMonth, game.speed === 1 ? 2400 : 800);
+        game.timer = setInterval(simulateDay, game.speed === 1 ? 2400 : 800);
     }
+}
+
+function bypassMonth() {
+    if (game.activeEvent || game.gameOver) {
+        log("Resolve the current event before advancing the month.");
+        return;
+    }
+    setSpeed(0);
+    simulateMonth();
 }
 
 function switchMainView(v) {
@@ -59,7 +68,9 @@ function switchTab(t) {
 
 function adjustTax(dir) {
     game.realm.taxRate = Math.max(0.5, Math.min(2.0, game.realm.taxRate + (dir * 0.1)));
-    log(dir > 0 ? "Increased national corporate levies." : "Decreased corporate tax burdens.");
+    log(game.theme?.id === "palestine-1936"
+        ? (dir > 0 ? "Increased local contributions to the political organization." : "Reduced local contributions requested from supporters.")
+        : (dir > 0 ? "Increased national corporate levies." : "Decreased corporate tax burdens."));
     updateUI();
 }
 
@@ -71,7 +82,263 @@ const PROCUREMENT_PROGRAMS = {
     strategic: { name: "Strategic Weapons Program", cost: 3, duration: 14, readinessGain: 20, modernizationGain: 12, equipmentGain: 6, midpointEquipmentGain: 5, powerField: "armyPower", powerGain: 20, industrialCapacityGain: 4, diplomaticPenalty: 8 }
 };
 
+const PALESTINE_VOLUNTEER_RECRUITMENT = {
+    count: 100,
+    cost: 1.0,
+    monthlyMaintenancePerVolunteer: 0.005,
+    maximum: 25000
+};
+const PALESTINE_LOCAL_PUBLIC_WORKS_COST = 5.0;
+const PALESTINE_REVOLUTION_OPERATIONS = {
+    armedResistance: { name: "Armed resistance", cost: 0.2, duration: 2 },
+    districtDefense: { name: "District defense", cost: 0.15, duration: 2 },
+    generalStrike: { name: "Coordinated general strike", cost: 0.1, duration: 1 },
+    outpostRaid: { name: "Raid on a British outpost", cost: 0.3, duration: 1 },
+    patrolAmbush: { name: "Ambush a British patrol", cost: 0.25, duration: 1 }
+};
+
+function recordPalestineConduct(action, scoreChange) {
+    if (game.theme?.id !== "palestine-1936") return;
+    const conduct = game.theme.playerConduct || (game.theme.playerConduct = { score: 0, actions: [] });
+    conduct.score = Math.max(0, Math.min(100, (Number(conduct.score) || 0) + scoreChange));
+    conduct.actions ||= [];
+    conduct.actions.unshift({ action, date: game.date.toISOString(), score: conduct.score });
+    conduct.actions = conduct.actions.slice(0, 12);
+    conduct.label = conduct.score >= 80 ? "Guerrilla fighter"
+        : conduct.score >= 55 ? "Rebel organizer"
+            : conduct.score >= 25 ? "Militant organizer"
+                : "Peaceful professional";
+}
+
+function organizePalestinianCollectiveAction(actionId, provinceId) {
+    if (game.theme?.id !== "palestine-1936" || game.theme.playerCommunity === "jewish-agency") return;
+    if (game.activeEvent) {
+        log("Resolve the current dispatch before organizing a public action.");
+        return;
+    }
+
+    const province = game.provinces.find(candidate => String(candidate.id) === String(provinceId));
+    const action = {
+        protest: { name: "Public protest", cost: 0.05, support: 2, organization: 2, unrest: 2, conduct: 5 },
+        strike: { name: "Organized strike", cost: 0.15, support: 4, organization: 4, unrest: 5, conduct: 14 }
+    }[actionId];
+    if (!province || !action) {
+        log("Public action could not be organized: choose a valid action and district.");
+        return;
+    }
+    if (game.realm.treasury < action.cost) {
+        log(`${action.name} in ${province.name} requires P£${action.cost.toFixed(2)}M in committee funds.`);
+        return;
+    }
+
+    game.realm.treasury = +(game.realm.treasury - action.cost).toFixed(2);
+    province.unrest = Math.min(100, (Number(province.unrest) || 0) + action.unrest);
+    province.loyalty = Math.min(100, (Number(province.loyalty) || 0) + action.support);
+    game.revolution.organization = Math.min(100, (Number(game.revolution.organization) || 0) + action.organization);
+    game.revolution.popularSupport = Math.min(100, (Number(game.revolution.popularSupport) || 0) + action.support);
+    game.regime.revolutionaryPressure = Math.min(100, (Number(game.regime.revolutionaryPressure) || 0) + (actionId === "strike" ? 3 : 1));
+    if (actionId === "strike") game.realm.gdp = Math.max(20, game.realm.gdp - 0.05);
+    recordPalestineConduct(action.name, action.conduct);
+    game.monthActions.push({
+        headline: `${action.name.toUpperCase()} IN ${province.name.toUpperCase()}`,
+        lead: `Local organizers report a ${action.name.toLowerCase()} in ${province.name}. Support and organization shifted, while Mandate pressure and disruption rose.`
+    });
+    log(`${action.name} organized in ${province.name}; local support increased and public pressure rose.`);
+    updateUI();
+    saveGame();
+}
+
+function organizeJewishCommunityAction(actionId) {
+    if (game.theme?.id !== "palestine-1936" || game.theme.playerCommunity !== "jewish-agency") return;
+    if (game.activeEvent) {
+        log("Resolve the current dispatch before organizing a community initiative.");
+        return;
+    }
+
+    const jewishCampaign = game.theme.jewishCampaign || (game.theme.jewishCampaign = { support: 48, security: 35, diplomacy: 35, relief: 0 });
+    const actions = {
+        relief: { name: "Fund neighborhood relief", cost: 0.3, support: 3, relief: 5, diplomacy: 0, conduct: -4, relations: 2 },
+        labor: { name: "Organize a labor council", cost: 0.2, support: 4, relief: 0, diplomacy: 1, conduct: 4 },
+        protest: { name: "Organize a public protest", cost: 0.05, support: 2, relief: 0, diplomacy: 1, conduct: 5, relations: 1 },
+        strike: { name: "Organize a labor strike", cost: 0.15, support: 4, relief: 0, diplomacy: 0, conduct: 14 },
+        petition: { name: "Petition the Mandate Commission", cost: 0.1, support: 1, relief: 0, diplomacy: 5, conduct: -3 },
+        dialogue: { name: "Open intercommunal talks", cost: 0.2, support: 2, relief: 2, diplomacy: 6, conduct: -6, relations: 6 },
+        protection: { name: "Expand community protection networks", cost: 0.25, support: 1, relief: 0, diplomacy: 0, conduct: 8, security: 5 }
+    };
+    const action = actions[actionId];
+    if (!action) {
+        log("Community initiative could not be organized: choose a valid initiative.");
+        return;
+    }
+    if (game.realm.treasury < action.cost) {
+        log(`${action.name} requires P£${action.cost.toFixed(2)}M in community funds.`);
+        return;
+    }
+    game.realm.treasury = +(game.realm.treasury - action.cost).toFixed(2);
+    jewishCampaign.support = Math.min(100, jewishCampaign.support + action.support);
+    jewishCampaign.relief = Math.min(100, jewishCampaign.relief + action.relief);
+    jewishCampaign.diplomacy = Math.min(100, jewishCampaign.diplomacy + action.diplomacy);
+    jewishCampaign.security = Math.min(100, jewishCampaign.security + (action.security || 0));
+    game.theme.communityRelations = Math.max(0, Math.min(100, (Number(game.theme.communityRelations) || 35) + (action.relations || 0)));
+    if (actionId === "protest") game.realm.stability = Math.max(0, game.realm.stability - 0.5);
+    if (actionId === "strike") game.realm.gdp = Math.max(20, game.realm.gdp - 0.05);
+    recordPalestineConduct(action.name, action.conduct);
+    game.monthActions.push({
+        headline: `${action.name.toUpperCase()}`,
+        lead: `Jewish Agency and community organizers report progress on ${action.name.toLowerCase()}.`
+    });
+    log(`${action.name} completed; Jewish community support is now ${jewishCampaign.support}%.`);
+    updateUI();
+    saveGame();
+}
+
+function declarePalestinianRevolution() {
+    if (game.theme?.id !== "palestine-1936" || game.theme.alternateHistoryOutcome) return;
+    if (game.activeEvent) {
+        log("Resolve the current dispatch before declaring an armed uprising.");
+        return;
+    }
+
+    const revolution = game.revolution;
+    if (revolution.revolutionDeclared) {
+        log("The alternate-history armed uprising has already been declared.");
+        return;
+    }
+
+    revolution.active = true;
+    revolution.crushed = false;
+    revolution.revolutionDeclared = true;
+    revolution.stage = "revolution";
+    revolution.civilWar = true;
+    revolution.fervor = Math.min(99, Math.max(70, Number(revolution.fervor) || 0));
+    game.regime.revolutionaryPressure = Math.min(99, Math.max(70, Number(game.regime.revolutionaryPressure) || 0));
+    game.theme.alternateHistoryDivergence = "Alternate-history divergence: the movement has declared an armed uprising against British Mandate rule. This is a speculative game choice, not the historical course of 1936.";
+    game.generationalTimeline.unshift({
+        year: game.date.getFullYear(),
+        text: "ALTERNATE HISTORY: The political movement declares an armed uprising against British Mandate rule."
+    });
+    log("ALTERNATE HISTORY: The political movement declares an armed uprising against British Mandate rule.");
+    updateUI();
+    saveGame();
+}
+
+function organizePalestinianArmedVolunteers() {
+    if (game.theme?.id !== "palestine-1936" || game.theme.alternateHistoryOutcome) return;
+    if (game.activeEvent) {
+        log("Resolve the current dispatch before organizing volunteers.");
+        return;
+    }
+
+    const revolution = game.revolution;
+    const recruitment = PALESTINE_VOLUNTEER_RECRUITMENT;
+    const availableWorkers = Math.floor(Math.max(0, Number(game.demographics?.civilianWorkforce) || 0) * 1000000);
+    const remainingCapacity = recruitment.maximum - Math.max(0, Number(revolution.armedManpower) || 0);
+    if (game.realm.treasury < recruitment.cost || availableWorkers < recruitment.count || remainingCapacity < recruitment.count) {
+        log(`Volunteer organizing requires P£${recruitment.cost.toFixed(2)}M, ${recruitment.count.toLocaleString()} available adult volunteers, and remaining capacity.`);
+        return;
+    }
+
+    game.realm.treasury = +(game.realm.treasury - recruitment.cost).toFixed(2);
+    revolution.active = true;
+    revolution.armedManpower = Math.max(0, Number(revolution.armedManpower) || 0) + recruitment.count;
+    revolution.armedSupport = Math.min(100, (Number(revolution.armedSupport) || 0) + 5);
+    revolution.organization = Math.min(100, (Number(revolution.organization) || 0) + 3);
+    game.updateNationalPopulationMetrics?.();
+
+    if (!game.theme.alternateHistoryDivergence) {
+        game.theme.alternateHistoryDivergence = "Alternate-history divergence: the movement has organized armed volunteers. This is a speculative game choice, not the historical course of 1936.";
+    }
+    log(`ALTERNATE HISTORY: ${recruitment.count.toLocaleString()} armed volunteers join the movement; P£${recruitment.cost.toFixed(2)}M is spent on organizing, with P£${(recruitment.count * recruitment.monthlyMaintenancePerVolunteer).toFixed(2)}M monthly maintenance.`);
+    updateUI();
+    saveGame();
+}
+
+function launchPalestinianOperation(operationId, provinceId) {
+    if (game.theme?.id !== "palestine-1936" || !game.revolution?.revolutionDeclared || game.theme.alternateHistoryOutcome) return;
+    if (game.activeEvent) {
+        log("Resolve the current dispatch before launching an operation.");
+        return;
+    }
+
+    const operation = PALESTINE_REVOLUTION_OPERATIONS[operationId];
+    const province = game.provinces.find(candidate => String(candidate.id) === String(provinceId));
+    if (!operation || !province) {
+        log("Operation could not be launched: choose a valid operation and district.");
+        return;
+    }
+    game.revolution.activeOperations ||= [];
+    if (game.revolution.activeOperations.length > 0) {
+        log("An operation is already underway. Let it resolve before launching another.");
+        return;
+    }
+    if (game.realm.treasury < operation.cost) {
+        log(`Operation could not be launched: P£${operation.cost.toFixed(2)}M in committee funds is required.`);
+        return;
+    }
+    if (operationId === "armedResistance" && (Number(game.revolution.armedManpower) || 0) < 500) {
+        log("An armed resistance operation requires at least 500 organized volunteers.");
+        return;
+    }
+    if (["outpostRaid", "patrolAmbush"].includes(operationId) && (Number(game.revolution.armedManpower) || 0) < 100) {
+        log(`${operation.name} requires at least 100 organized volunteers.`);
+        return;
+    }
+
+    game.realm.treasury = +(game.realm.treasury - operation.cost).toFixed(2);
+    game.revolution.activeOperations.push({
+        operationId,
+        name: operation.name,
+        provinceId: province.id,
+        provinceName: province.name,
+        duration: operation.duration,
+        monthsRemaining: operation.duration,
+        progress: 0
+    });
+    recordPalestineConduct(operation.name, operationId === "outpostRaid" ? 55 : 60);
+    log(`ALTERNATE HISTORY: ${operation.name} begins in ${province.name}; expected duration ${operation.duration} month(s).`);
+    updateUI();
+    saveGame();
+}
+
+function completePalestinianUprising() {
+    if (game.theme?.id !== "palestine-1936" || game.activeEvent) return;
+    if (typeof resolvePalestinianUprisingOutcome !== "function" || !resolvePalestinianUprisingOutcome()) {
+        log("The uprising has not reached a decisive outcome yet.");
+        return;
+    }
+
+    const queue = game.aiDirector?.eventQueue || [];
+    const eventIndex = queue.findIndex(event =>
+        event.id === "palestinian_interim_administration" || event.id === "palestinian_movement_suppressed"
+    );
+    if (eventIndex >= 0) {
+        const [event] = queue.splice(eventIndex, 1);
+        triggerEventModal(event);
+    }
+    updateUI();
+    saveGame();
+}
+
 function defenseProcurement(categoryId = 'armored') {
+    if (game.theme?.id === "palestine-1936") {
+        const cost = 0.1;
+        if (game.realm.treasury < cost) {
+            log("Community organizing could not be funded: committee funds are insufficient.");
+            return;
+        }
+        game.realm.treasury -= cost;
+        game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + 3);
+        game.revolution.popularSupport = Math.min(100, (game.revolution.popularSupport || 0) + 2);
+        game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + 2);
+        log("Committee funds support local relief, communications, and political organizing.");
+        game.monthActions.push({
+            headline: "LOCAL ORGANIZING EXPANDS",
+            lead: "The Arab Higher Committee allocates funds to strengthen community relief and political coordination."
+        });
+        updateUI();
+        return;
+    }
+
     const specification = PROCUREMENT_PROGRAMS[categoryId] || PROCUREMENT_PROGRAMS.armored;
     const military = game.military;
     const cost = specification.cost;
@@ -119,7 +386,18 @@ function adjustMilitaryBudget(cost) {
 }
 
 function issueSovereignBonds(amount) {
-    const debtCeiling = Math.max(10, (game.realm.gdp || 0) * 0.9);
+    if (game.theme?.id === "palestine-1936") {
+        const contribution = Math.max(0, Number(amount) || 0);
+        if ((game.realm.inflation || 0) >= 20) {
+            log("Contributions are paused while prices remain exceptionally unstable.");
+            return;
+        }
+        game.realm.treasury += contribution;
+        log(`Supporters contribute P£${contribution.toFixed(1)}M to the committee fund.`);
+        updateUI();
+        return;
+    }
+    const debtCeiling = game.getSovereignDebtCeiling();
     const debt = game.budget.sovereignDebt || 0;
     const inflation = game.realm.inflation || 0;
     if (debt >= debtCeiling) {
@@ -136,6 +414,37 @@ function issueSovereignBonds(amount) {
     game.realm.treasury += approvedAmount;
     log(`ISSUED $${approvedAmount.toFixed(1)}B IN SOVEREIGN DEBT BONDS. Debt ceiling: $${debtCeiling.toFixed(1)}B.`);
     updateUI();
+}
+
+function declareSovereignBankruptcy() {
+    if (!game.realm.bankrupt) {
+        log("Bankruptcy is available only after the realm reaches sovereign insolvency.");
+        return;
+    }
+
+    const debtBefore = Math.max(0, Number(game.budget.sovereignDebt) || 0);
+    const restructuredDebt = +(debtBefore * 0.5).toFixed(5);
+    const debtRelief = +(debtBefore - restructuredDebt).toFixed(5);
+    const settledArrears = Math.max(0, Number(game.realm.unpaidBills) || 0);
+    const expenditure = game.budget.expenditure;
+    ['military', 'infrastructure', 'education'].forEach(sector => {
+        expenditure[sector] = Math.max(0.1, +((Number(expenditure[sector]) || 0) * 0.85).toFixed(2));
+    });
+
+    game.budget.sovereignDebt = restructuredDebt;
+    game.budget.restructuredDebt = +((game.budget.restructuredDebt || 0) + debtRelief).toFixed(5);
+    game.budget.issuedBonds = Math.max(0, (Number(game.budget.issuedBonds) || 0) - debtRelief);
+    game.realm.unpaidBills = 0;
+    game.realm.bankrupt = false;
+    game.realm.stability = Math.max(0, (game.realm.stability || 0) - 12);
+    game.realm.approval = Math.max(0, (game.realm.approval || 0) - 10);
+    game.realm.legitimacy = 0;
+    game.realm.prestige = 0;
+    game.realm.inflation = Math.min(25, (game.realm.inflation || 0) + 2);
+
+    log(`SOVEREIGN BANKRUPTCY DECLARED: $${debtRelief.toFixed(2)}B of debt was written down and $${settledArrears.toFixed(2)}B in arrears restructured. Military, infrastructure, and education budgets were cut by 15%.`);
+    if (typeof saveGame === 'function') saveGame();
+    if (typeof updateUI === 'function') updateUI();
 }
 
 function amendConstitution(article, value) {
@@ -189,6 +498,22 @@ function toggleEmergencyPowers() {
 }
 
 function hostLifestyleEvent(type) {
+    if (game.theme?.id === "palestine-1936") {
+        if (type === 'gala') {
+            game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + 2);
+            game.revolution.popularSupport = Math.min(100, (game.revolution.popularSupport || 0) + 1);
+            log("Political leaders meet to coordinate the committee's response.");
+        } else if (type === 'retreat') {
+            game.realm.stress = Math.max(0, game.realm.stress - 10);
+            log("The leadership consults local communities and civic organizers.");
+        } else if (type === 'inspection') {
+            game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + 2);
+            log("Community organizers strengthen local relief and communications networks.");
+        }
+        updateUI();
+        return;
+    }
+
     if (type === 'gala') {
         if (game.realm.treasury >= 0.1) {
             game.realm.treasury -= 0.1;
@@ -215,6 +540,19 @@ function hostLifestyleEvent(type) {
 function negotiateTreaty(powerId) {
     const p = game.diplomacy.powers.find(x => x.id === powerId);
     if (!p) return;
+    if (game.theme?.id === "palestine-1936") {
+        const cost = 0.1;
+        if (game.realm.treasury < cost) {
+            log(`The committee cannot fund a political delegation to ${p.name}.`);
+            return;
+        }
+        game.realm.treasury -= cost;
+        p.relations = Math.min(100, p.relations + 8);
+        game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + 1);
+        log(`A political delegation seeks support and recognition from ${p.name}.`);
+        updateUI();
+        return;
+    }
     if (game.realm.treasury >= 0.1) {
         game.realm.treasury -= 0.1;
         p.relations = Math.min(100, p.relations + 15);
@@ -275,6 +613,7 @@ function declareWarOnPower(powerId) {
     const p = game.diplomacy.powers.find(x => x.id === powerId);
     if (!p) return;
 
+    if (!p.war) resetWarCampaign(p);
     p.war = true;
     p.boycotted = true;
     p.embargo = true;
@@ -284,8 +623,391 @@ function declareWarOnPower(powerId) {
     game.realm.treasury = Math.max(0, +(game.realm.treasury - 1.5).toFixed(2));
     game.realm.stability = Math.max(0, game.realm.stability - 10);
     game.military.readiness = Math.max(0, game.military.readiness - 8);
+    const initialMobilization = Math.min(25000, game.military.reserves || 0);
+    if (initialMobilization > 0) {
+        game.military.reserves = Math.max(0, (game.military.reserves || 0) - initialMobilization);
+        game.military.mobilized = (game.military.mobilized || 0) + initialMobilization;
+        game.military.manpower = (game.military.manpower || 0) + initialMobilization;
+    }
     log(`Declared a state of war against ${p.name}. Military mobilization and economic strangulation are now underway.`);
     updateUI();
+}
+
+function setSuccessionLaw(law) {
+    if (!game.succession?.laws?.includes(law)) return false;
+    game.succession.law = law;
+    game.updateSuccessionRegistry();
+    log(`Succession law changed to ${law}.`);
+    updateUI();
+    return true;
+}
+
+function designateDynasticHeir(characterId) {
+    const ruler = game.characters.find(character => character.id === (game.dynasty?.headId || game.realm?.rulerId));
+    const candidate = game.characters.find(character => character.id === characterId);
+    if (!ruler || !candidate || candidate.id === ruler.id || candidate.houseId !== ruler.houseId ||
+        candidate.type !== "family" || game.isCharacterDeceased(candidate) ||
+        (game.succession.law === "Male Only" && candidate.gender !== "Male")) {
+        log('Only a living member of the ruling house can be designated as dynastic heir.');
+        return false;
+    }
+    game.succession.designatedHeirId = candidate.id;
+    game.dynasty.heirId = candidate.id;
+    game.realm.heirId = candidate.id;
+    game.updateSuccessionRegistry();
+    game.dynasty.heirId = candidate.id;
+    game.realm.heirId = candidate.id;
+    log(`${candidate.name} has been designated as the dynastic heir.`);
+    updateUI();
+    if (typeof openCharModal === 'function') openCharModal(candidate.id);
+    return true;
+}
+
+function patronizeClergy(characterId) {
+    const ruler = game.characters.find(character => character.id === characterId);
+    if (!ruler || ruler.id !== game.realm?.rulerId || ruler.piety < 25) return false;
+
+    ruler.piety -= 25;
+    game.realm.legitimacy = Math.min(100, game.realm.legitimacy + 4);
+    log('The clergy praises the Crown for its patronage. Legitimacy rises by 4.');
+    closeModal();
+    updateUI();
+    return true;
+}
+
+function getEligibleMarriageCandidates(characterId) {
+    const character = game.characters.find(candidate => candidate.id === Number(characterId));
+    if (!character) return [];
+    const ancestorIds = subject => {
+        const found = new Set();
+        let currentIds = [subject.parentId, subject.motherId, subject.fatherId, ...(subject.parents || [])].filter(Boolean);
+        for (let generation = 0; generation < 3 && currentIds.length; generation++) {
+            const nextIds = [];
+            currentIds.forEach(id => {
+                if (found.has(id)) return;
+                found.add(id);
+                const parent = game.characters.find(candidate => candidate.id === id);
+                if (parent) nextIds.push(parent.parentId, parent.motherId, parent.fatherId, ...(parent.parents || []));
+            });
+            currentIds = nextIds.filter(Boolean);
+        }
+        return found;
+    };
+    const characterAncestors = ancestorIds(character);
+    return game.characters.filter(candidate =>
+        candidate.id !== character.id &&
+        candidate.gender !== character.gender &&
+        candidate.age >= 12 &&
+        candidate.status === "Active" &&
+        !candidate.married &&
+        !candidate.betrothed &&
+        !game.isCharacterDeceased(candidate) &&
+        ![...ancestorIds(candidate)].some(id => characterAncestors.has(id))
+    );
+}
+
+function divorceCharacter(characterId) {
+    const character = game.characters.find(candidate => candidate.id === Number(characterId));
+    const rulerId = game.dynasty?.headId || game.realm?.rulerId;
+    if (!character || character.id !== rulerId || !character.married) return false;
+    const spouse = game.getSpouse(character);
+    if (!spouse) {
+        character.married = false;
+        character.spouseId = null;
+        character.marriageType = null;
+        log("Marriage record cleared; no living spouse was found.");
+        updateUI();
+        return true;
+    }
+    if (Number(character.piety) >= 10) {
+        character.piety -= 10;
+    } else if (game.realm.treasury >= 0.5) {
+        game.realm.treasury -= 0.5;
+    } else {
+        log("Divorce requires 10 Piety or $0.5B in treasury funds.");
+        return false;
+    }
+
+    character.married = false;
+    character.spouseId = null;
+    character.marriageType = null;
+    spouse.married = false;
+    spouse.spouseId = null;
+    spouse.marriageType = null;
+    game.setRelation(character.id, spouse.id, 0, "Former Spouses", false);
+    log(`${character.name} and ${spouse.name} have formally divorced. Their children retain their house and succession status.`);
+    updateUI();
+    return true;
+}
+
+function createCharacterMarriageProposal() {
+    const proposerId = Number(document.getElementById('marriage-proposer')?.value);
+    const candidateId = Number(document.getElementById('marriage-candidate')?.value);
+    const marriageType = document.getElementById('marriage-type')?.value || "patrilineal";
+    const proposer = game.characters.find(character => character.id === proposerId);
+    const candidate = game.characters.find(character => character.id === candidateId);
+    if (!proposer || proposer.type !== "family" || proposer.age < 12 ||
+        proposer.status !== "Active" || proposer.married || proposer.betrothed || game.isCharacterDeceased(proposer) ||
+        !["patrilineal", "matrilineal"].includes(marriageType) ||
+        !getEligibleMarriageCandidates(proposerId).some(match => match.id === candidateId)) {
+        log("Marriage proposal requires two eligible, unmarried characters aged 12 or older.");
+        updateUI();
+        return false;
+    }
+    if (game.marriageProposals.some(proposal =>
+        [proposal.vanceCharId, proposal.candidateId].includes(proposerId) &&
+        [proposal.vanceCharId, proposal.candidateId].includes(candidateId)
+    )) {
+        log("A proposal for this match is already awaiting a decision.");
+        return false;
+    }
+
+    const isBetrothal = proposer.age < 16 || candidate.age < 16;
+    game.marriageProposals.push({
+        id: Date.now(),
+        proposerId: proposer.id,
+        proposerName: proposer.name,
+        vanceCharId: proposer.id,
+        vanceCharName: proposer.name,
+        candidateId: candidate.id,
+        candidateName: candidate.name,
+        houseId: candidate.houseId,
+        houseName: game.houses.find(house => house.id === candidate.houseId)?.name || candidate.houseId,
+        marriageType,
+        isBetrothal,
+        politicalValue: Math.max(0, Math.round((candidate.titleTier || 0) * 10 + (candidate.opinion || 50) / 5)),
+        wealthGain: 0,
+        loyaltyGain: 5,
+        isPlayerArranged: true
+    });
+    log(`Marriage proposal sent: ${proposer.name} and ${candidate.name} (${marriageType}).`);
+    updateUI();
+    return true;
+}
+
+function completeBetrothal(proposal) {
+    const first = game.characters.find(character => character.id === proposal.firstCharacterId);
+    const second = game.characters.find(character => character.id === proposal.secondCharacterId);
+    if (!first || !second || game.isCharacterDeceased(first) || game.isCharacterDeceased(second) ||
+        first.married || second.married || first.age < 16 || second.age < 16) return false;
+    game.setSpouse(first, second, proposal.marriageType);
+    first.betrothed = false;
+    first.betrothedTo = null;
+    second.betrothed = false;
+    second.betrothedTo = null;
+    game.setRelation(first.id, second.id, 80, "Marriage Alliance", true);
+    const firstPrestige = Number(first.personalPrestige) || 0;
+    const secondPrestige = Number(second.personalPrestige) || 0;
+    first.personalPrestige = firstPrestige + secondPrestige * 0.02;
+    second.personalPrestige = secondPrestige + firstPrestige * 0.02;
+    log(`BETROTHAL FULFILLED: ${first.name} and ${second.name} married upon reaching adulthood.`);
+    return true;
+}
+
+function processCharacterBetrothals() {
+    game.betrothedCouples ||= [];
+    game.betrothedCouples = game.betrothedCouples.filter(proposal => {
+        const first = game.characters.find(character => character.id === proposal.firstCharacterId);
+        const second = game.characters.find(character => character.id === proposal.secondCharacterId);
+        if (!first || !second || game.isCharacterDeceased(first) || game.isCharacterDeceased(second) ||
+            (first.married && first.spouseId !== second.id) || (second.married && second.spouseId !== first.id)) {
+            if (first) { first.betrothed = false; first.betrothedTo = null; }
+            if (second) { second.betrothed = false; second.betrothedTo = null; }
+            return false;
+        }
+        if (first.age >= 16 && second.age >= 16) return !completeBetrothal(proposal);
+        return true;
+    });
+}
+
+function mobilizeReserves(amount = 50000) {
+    const m = game.military;
+    if (!m) return;
+    const available = Math.min(Math.max(0, amount), m.reserves || 0);
+    if (available <= 0) return log('No military reserves are available for mobilization.');
+    const cost = +(available / 50000 * 0.4).toFixed(2);
+    if (game.realm.treasury < cost) return log(`Mobilization requires at least $${cost.toFixed(2)}B in the treasury.`);
+    m.reserves -= available;
+    m.mobilized += available;
+    m.manpower += available;
+    m.readiness = Math.min(150, (m.readiness || 0) + 4);
+    game.realm.treasury = +(game.realm.treasury - cost).toFixed(2);
+    game.updateNationalPopulationMetrics?.();
+    log(`Mobilized ${available.toLocaleString()} reserve personnel for active service (-$${cost.toFixed(2)}B).`);
+    updateUI();
+}
+
+function mobilizeAdultWorkforce(amount = 50000) {
+    const m = game.military;
+    if (!m) return;
+    const demographics = game.updateNationalPopulationMetrics?.() || game.demographics || {};
+    const limit = Math.max(0, 250000 - (m.adultCivilianMobilized || 0));
+    const availableWorkers = Math.floor((demographics.civilianWorkforce || 0) * 1000000);
+    const recruits = Math.min(Math.max(0, Math.floor(amount)), limit, availableWorkers);
+    if (recruits <= 0) return log('No additional adult civilian personnel are eligible for mobilization.');
+    const cost = +(recruits / 50000 * 0.5).toFixed(2);
+    if (game.realm.treasury < cost) return log(`Adult mobilization requires at least $${cost.toFixed(2)}B in the treasury.`);
+
+    game.realm.treasury = +(game.realm.treasury - cost).toFixed(2);
+    m.adultCivilianMobilized = (m.adultCivilianMobilized || 0) + recruits;
+    m.mobilized = (m.mobilized || 0) + recruits;
+    m.manpower = (m.manpower || 0) + recruits;
+    game.realm.approval = Math.max(0, (game.realm.approval || 0) - 2);
+    game.updateNationalPopulationMetrics?.();
+    log(`Mobilized ${recruits.toLocaleString()} adult civilians (18+) for military service. Civilian workforce reduced; approval -2.`);
+    updateUI();
+}
+
+function mobilizeWomenService(amount = 25000) {
+    const m = game.military;
+    if (!m) return;
+    const demographics = game.updateNationalPopulationMetrics?.() || game.demographics || {};
+    const eligibleAdults = Math.floor((demographics.workingAgePopulation || 0) * 1000000 * 0.5);
+    const cap = Math.max(0, Math.min(150000, eligibleAdults) - (m.womenMobilized || 0));
+    const availableWorkers = Math.floor((demographics.civilianWorkforce || 0) * 1000000);
+    const recruits = Math.min(Math.max(0, Math.floor(amount)), cap, availableWorkers);
+    if (recruits <= 0) return log('No additional adult women are eligible for this mobilization tier.');
+    const cost = +(recruits / 25000 * 0.35).toFixed(2);
+    if (game.realm.treasury < cost) return log(`Women's auxiliary service expansion requires at least $${cost.toFixed(2)}B in the treasury.`);
+
+    game.realm.treasury = +(game.realm.treasury - cost).toFixed(2);
+    m.womenMobilized = (m.womenMobilized || 0) + recruits;
+    m.mobilized = (m.mobilized || 0) + recruits;
+    m.manpower = (m.manpower || 0) + recruits;
+    m.readiness = Math.max(0, (m.readiness || 0) - 2);
+    game.realm.approval = Math.max(0, (game.realm.approval || 0) - 1);
+    game.updateNationalPopulationMetrics?.();
+    log(`Mobilized ${recruits.toLocaleString()} adult women (18+) in the emergency service corps. Training temporarily reduces readiness by 2.`);
+    updateUI();
+}
+
+function expandRecruitment() {
+    const m = game.military;
+    if (!m) return;
+    if (game.realm.treasury < 0.25) return log('Recruitment expansion requires $0.25B.');
+    game.realm.treasury = +(game.realm.treasury - 0.25).toFixed(2);
+    m.recruitmentRate = Math.min(12000, (m.recruitmentRate || 3000) + 1000);
+    m.readiness = Math.max(0, (m.readiness || 0) - 2);
+    log(`Recruitment expanded. Monthly intake increased to ${m.recruitmentRate.toLocaleString()} personnel.`);
+    updateUI();
+}
+
+function fundFieldHospitals() {
+    const m = game.military;
+    if (!m) return;
+    if (game.realm.treasury < 0.35) return log('Field hospitals require $0.35B.');
+    game.realm.treasury = +(game.realm.treasury - 0.35).toFixed(2);
+    m.medicalCapacity = Math.min(100, (m.medicalCapacity || 0) + 15);
+    log(`Emergency field hospitals funded. Medical capacity increased to ${m.medicalCapacity}%.`);
+    updateUI();
+}
+
+function launchMilitaryOperation(operationId, powerId, recurring = false) {
+    const m = game.military;
+    const p = game.diplomacy?.powers?.find(x => String(x.id) === String(powerId));
+    if (!m || !p) return false;
+    if (!p.war) {
+        log(`A military operation cannot be launched against ${p.name} while no state of war exists.`);
+        return false;
+    }
+
+    const operations = {
+        raid: { name: 'Border Raid', cost: 0.25, duration: 2, intensity: 0.7, manpowerCost: 5000 },
+        offensive: { name: 'Limited Offensive', cost: 1.2, duration: 4, intensity: 1.8, manpowerCost: 18000 },
+        sabotage: { name: 'Strategic Sabotage', cost: 0.7, duration: 3, intensity: 1.1, manpowerCost: 2500 },
+        cityStrike: { name: 'Enemy City Strike', cost: 1.5, duration: 2, intensity: 1.25, manpowerCost: 2500 }
+    };
+    const template = operations[operationId];
+    if (!template) return false;
+    if (m.activeOperations.some(op => String(op.targetId) === String(powerId))) {
+        log(`Another operation is already targeting ${p.name}.`);
+        return false;
+    }
+    if (game.realm.treasury < template.cost) {
+        log(`This operation requires $${template.cost.toFixed(2)}B.`);
+        return false;
+    }
+    const availableManpower = game.getDeployableMilitaryManpower();
+    const manpowerCost = operationId === 'cityStrike'
+        ? Math.max(1, Math.min(template.manpowerCost, Math.round(availableManpower * 0.01)))
+        : template.manpowerCost;
+    if (availableManpower < manpowerCost) {
+        log('Insufficient able-bodied manpower for this operation; wounded personnel cannot be deployed.');
+        return false;
+    }
+
+    game.realm.treasury = +(game.realm.treasury - template.cost).toFixed(2);
+    if (operationId === 'cityStrike' && recurring) {
+        m.recurringCityStrikes ||= {};
+        m.recurringCityStrikes[String(powerId)] = true;
+        if (m.recurringCityStrikeWaiting) delete m.recurringCityStrikeWaiting[String(powerId)];
+    }
+    m.activeOperations.push({
+        id: `${operationId}-${Date.now()}`,
+        operationId,
+        name: template.name,
+        targetId: powerId,
+        targetName: p.name,
+        duration: template.duration,
+        monthsRemaining: template.duration,
+        progress: 0,
+        intensity: template.intensity,
+        manpowerCost,
+        recurring
+    });
+    m.warExhaustion = Math.min(100, (m.warExhaustion || 0) + 2);
+    log(`${template.name} launched against ${p.name}${recurring ? ' with automatic repeat enabled' : ''}. Deployment will take ${template.duration} months.`);
+    updateUI();
+    return true;
+}
+
+function toggleRecurringCityStrikes(powerId) {
+    const m = game.military;
+    const p = game.diplomacy?.powers?.find(power => String(power.id) === String(powerId));
+    if (!m || !p) return false;
+    m.recurringCityStrikes ||= {};
+    m.recurringCityStrikeWaiting ||= {};
+    const key = String(powerId);
+    if (m.recurringCityStrikes[key]) {
+        m.recurringCityStrikes[key] = false;
+        delete m.recurringCityStrikeWaiting[key];
+        log(`Automatic city strikes against ${p.name} are disabled. Any strike already underway will finish.`);
+        updateUI();
+        return true;
+    }
+
+    m.recurringCityStrikes[key] = true;
+    const activeOperation = m.activeOperations?.find(operation => String(operation.targetId) === key);
+    if (activeOperation) {
+        if (activeOperation.operationId === 'cityStrike') {
+            activeOperation.recurring = true;
+            delete m.recurringCityStrikeWaiting[key];
+            log(`Automatic city strikes against ${p.name} enabled. The strike already underway will repeat when it completes.`);
+        } else {
+            m.recurringCityStrikeWaiting[key] = 'operation';
+            log(`Automatic city strikes against ${p.name} queued until the current operation finishes.`);
+        }
+        updateUI();
+        return true;
+    }
+
+    if (p.warCampaign?.outcomePending) {
+        m.recurringCityStrikeWaiting[key] = 'war-decision';
+        log(`Automatic city strikes against ${p.name} are queued until the current war decision is resolved.`);
+        updateUI();
+        return true;
+    }
+
+    if (launchMilitaryOperation('cityStrike', key, true)) return true;
+    const availableManpower = game.getDeployableMilitaryManpower();
+    m.recurringCityStrikeWaiting[key] = game.realm.treasury < 1.5
+        ? 'funds'
+        : availableManpower < 1
+            ? 'manpower'
+            : 'operation';
+    log(`Automatic city strikes against ${p.name} are queued and will begin when resources are available.`);
+    updateUI();
+    return true;
 }
 
 function offerCeasefire(powerId) {
@@ -293,16 +1015,31 @@ function offerCeasefire(powerId) {
     if (!p) return;
 
     p.war = false;
+    if (game.military?.recurringCityStrikes) game.military.recurringCityStrikes[String(powerId)] = false;
     p.embargo = false;
     p.boycotted = false;
     p.sanctions = 0;
     p.relations = Math.min(100, p.relations + 10);
     p.borderTension = Math.max(0, p.borderTension - 15);
-    log(`Ceasefire agreed with ${p.name}. The front is cooling down.`);
+    const mobilized = Math.floor(game.military.mobilized || 0);
+    const demobilized = Math.floor(mobilized * 0.6);
+    if (demobilized > 0) {
+        const demobilizedRatio = mobilized > 0 ? demobilized / mobilized : 0;
+        game.military.mobilized = Math.max(0, mobilized - demobilized);
+        game.military.reserves = (game.military.reserves || 0) + demobilized;
+        game.military.manpower = Math.max(0, (game.military.manpower || 0) - demobilized);
+        game.military.adultCivilianMobilized = Math.max(0, (game.military.adultCivilianMobilized || 0) * (1 - demobilizedRatio));
+        game.military.womenMobilized = Math.max(0, (game.military.womenMobilized || 0) * (1 - demobilizedRatio));
+    }
+    game.military.activeOperations = (game.military.activeOperations || []).filter(op => String(op.targetId) !== String(powerId));
+    log(`Ceasefire agreed with ${p.name}. The front is cooling down; ${demobilized.toLocaleString()} reserve personnel are standing down.`);
     updateUI();
 }
 
-function startProject(id) {
+function startProject(id, provinceId) {
+    if (game.theme?.id === 'palestine-1936' && typeof startCommunityWorksProject === 'function') {
+        return startCommunityWorksProject(id, provinceId);
+    }
     const p = game.projects.find(x => x.id === id);
     if (!p) return;
     if (game.realm.treasury >= p.cost) {
@@ -423,7 +1160,9 @@ function mollifyFaction(id) {
         f.loyalty = Math.min(100, f.loyalty + 15);
         if (!game.factionCooldowns[f.id]) game.factionCooldowns[f.id] = {};
         game.factionCooldowns[f.id].concession = game.totalMonthsPassed;
-        log(`Granted fiscal concessions to ${f.name}.`);
+        log(game.theme?.id === "palestine-1936"
+            ? `Committee funds support local priorities raised by ${f.name}.`
+            : `Granted fiscal concessions to ${f.name}.`);
         updateUI();
     } else {
         log(`Insufficient funds for concessions to ${f.name}.`);
@@ -464,7 +1203,8 @@ function getCharacterModelPalette(character) {
         { coat: '#14b8a6', hair: '#1f2937', skin: '#db9c6b', accent: '#fbbf24' }
     ];
 
-    const index = ((Number(character.id) || Number(character.name?.length) || 0) + (character.name?.length || 0)) % palettes.length;
+    const dnaSeed = hashString(character.dna || `${character.id || ''}-${character.name || ''}`);
+    const index = dnaSeed % palettes.length;
     return palettes[index];
 }
 
@@ -500,7 +1240,7 @@ function getCharacterPortraitVariant(character) {
     const isFemale = gender === 'female';
     const age = Number(character.age || 0);
     const roleClass = getCharacterRoleClass(character);
-    const seed = hashString(`${character.id || character.name || 'unnamed'}-${character.houseId || character.role || ''}`);
+    const seed = hashString(`${character.dna || ''}-${character.id || character.name || 'unnamed'}-${character.houseId || character.role || ''}`);
     const noble = roleClass === 'role-noble' || roleClass === 'role-official';
     const hairSet = isFemale ? ['long', 'wave', 'braided', 'crown'] : ['short', 'sideburns', 'mop', 'imperial'];
     const beardSet = ['none', 'classic', 'pointed', 'full', 'short'];
@@ -596,7 +1336,78 @@ function getBeardMarkup(variant) {
     return beardStyles[variant.beardStyle] || beardStyles.classic;
 }
 
+const palestinianMalePortraits = [
+    '1930s Levantine Leader Portrait.png',
+    'Levantine Gentleman in a Gilded Medallion.png',
+    'Levantine Portrait with Palestinian Crest.png',
+    'Palestinian Statesman Portrait in Jerusalem.png',
+    'Regal Jerusalem Portrait with Palestinian Heraldry.png',
+    'Stoic Levantine Portrait with Palestinian Crest.png'
+];
+const palestinianFemalePortraits = [
+    'Levantine Heritage Portrait in Gold Frame-5.png',
+    'Levantine Heritage Portrait with Golden Dome-2.png',
+    'Levantine Noblewoman in a Gilded Frame-4.png',
+    'Levantine Noblewoman in an Ornate Gilded Frame-1.png',
+    'Levantine Noblewoman in Ornate Portrait Frame-3.png'
+];
+const israeliMalePortraits = [
+    '1930s Jerusalem Statesman Portrait-6.png',
+    'Historical Jerusalem Portrait Emblem-1.png',
+    'Historical Statesman in Jerusalem-3.png',
+    'Historical Zionist Strategist Portrait-4.png',
+    'Vintage Gentleman of Jerusalem-5.png',
+    'Zionist Portrait in a Gilded Frame-2.png'
+];
+const israeliFemalePortraits = [
+    '1930s Jerusalem Strategy Portrait-2.png',
+    'Vintage Jerusalem Portrait in a Heraldic Medallion-5.png',
+    'Vintage Jerusalem Portrait in Heraldic Frame-1.png',
+    'Vintage Jerusalem Portrait with Heraldic Shield-3.png',
+    'Vintage Strategy Portrait_ Woman in Blue-4.png'
+];
+const britishMalePortraits = [
+    '1930s London Statesman Portrait.png',
+    'Aristocratic Portrait Over Westminster.png',
+    'Gemini_Generated_Image_1j2dma1j2dma1j2d.jpg',
+    'Gemini_Generated_Image_vu6yiuvu6yiuvu6y.jpg'
+];
+const britishFemalePortraits = [
+    'Gemini_Generated_Image_vau5buvau5buvau5.jpg',
+    'Gemini_Generated_Image_xf42eqxf42eqxf42.jpg',
+    'Gemini_Generated_Image_ycl2z4ycl2z4ycl2.jpg'
+];
+
+function getCharacterPortrait(character) {
+    const gender = typeof game?.normalizeCharacterGender === 'function'
+        ? game.normalizeCharacterGender(character)
+        : character?.gender;
+    const isPalestinian = character?.culture === 'Palestinian Arab';
+    const isJewishCharacter = character?.culture === 'Jewish Palestinian' || character?.religion === 'Jewish';
+    const isJewishIsraeliPortrait = isJewishCharacter && (gender === 'Male' || gender === 'Female');
+    const isBritishCharacter = character?.culture === 'British' && (gender === 'Male' || gender === 'Female');
+    if (!isPalestinian && !isJewishIsraeliPortrait && !isBritishCharacter) return null;
+
+    const portraits = isJewishIsraeliPortrait
+        ? (gender === 'Female' ? israeliFemalePortraits : israeliMalePortraits)
+        : isBritishCharacter ? (gender === 'Female' ? britishFemalePortraits : britishMalePortraits)
+        : gender === 'Female' ? palestinianFemalePortraits : palestinianMalePortraits;
+    if (!portraits.includes(character.portraitImage)) {
+        character.portraitImage = portraits[Math.floor(Math.random() * portraits.length)];
+    }
+    const folder = isJewishIsraeliPortrait
+        ? `Israeli%20${gender === 'Female' ? 'Females' : 'Males'}`
+        : isBritishCharacter ? `British%20${gender === 'Female' ? 'Females' : 'Males'}`
+        : `Palestinian%20${gender === 'Female' ? 'Female' : 'Male'}`;
+    return `./portraits/${folder}/${encodeURIComponent(character.portraitImage)}`;
+}
+
 function renderCharacterModel(character) {
+    const portraitImage = getCharacterPortrait(character);
+    if (portraitImage) {
+        return `<div class="character-portrait-photo"><img src="${portraitImage}" alt="Character portrait"></div>`;
+    }
+
     const palette = getCharacterModelPalette(character);
     const variant = getCharacterPortraitVariant(character);
     const genderClass = variant.isFemale ? 'gender-female' : 'gender-male';
@@ -1161,6 +1972,7 @@ function drawCharacterPortrait(canvas, character) {
 function openCharModal(id) {
     const c = game.characters.find(x => x.id === id);
     if (!c) return;
+    game.initializeCharacterProfile(c);
     const displayGender = typeof game.normalizeCharacterGender === 'function'
         ? game.normalizeCharacterGender(c)
         : (c.gender || 'Unknown');
@@ -1174,41 +1986,111 @@ function openCharModal(id) {
     const actionsEl = document.getElementById('modal-actions');
 
     if (modelScene) {
-        const gender = String(displayGender || '').toLowerCase();
-        const face = gender === 'female' ? '👩' : gender === 'male' ? '👨' : '🧑';
-        const traits = c.traits?.length ? c.traits.slice(0, 2).join(' • ') : 'No defining traits recorded';
-        modelScene.innerHTML = `
-            <div class="emoji-portrait" role="img" aria-label="${(c.name || 'Character').replace(/"/g, '&quot;')} face">
-                <span class="emoji-portrait-face">${face}</span>
-                <span class="emoji-portrait-name">${c.name || 'Unknown Character'}</span>
-                <small>${traits}</small>
-            </div>
-        `;
+        modelScene.innerHTML = typeof renderCharacterModel === 'function'
+            ? renderCharacterModel(c)
+            : `<div class="emoji-portrait"><span class="emoji-portrait-name">${c.name || 'Unknown Character'}</span></div>`;
+        const portraitCanvas = modelScene.querySelector('canvas');
+        if (portraitCanvas && typeof drawCharacterPortrait === 'function') drawCharacterPortrait(portraitCanvas, c);
     }
 
     const spouse = game.getSpouse(c) || (c.spouseId
         ? game.characters.find(ch => ch.id === c.spouseId)
         : game.characters.find(ch => ch.id !== c.id && ch.spouseId === c.id));
-    const spouseText = spouse ? `Spouse: ${spouse.name} (${spouse.role})` : (c.married ? 'Spouse: Unconfirmed' : 'Spouse: None');
     const parentIds = Array.isArray(c.parents) && c.parents.length
         ? c.parents
         : [c.parentId, c.motherId].filter(Boolean);
     const parentNames = parentIds
         .map(id => game.characters.find(parent => parent.id === id)?.name)
         .filter(Boolean);
-    const parentsText = parentNames.length ? `Parents: ${parentNames.join(' and ')}` : null;
-    const profileExtras = [
-        parentsText,
-        c.background ? `Background: ${c.background}` : null,
-        c.education ? `Education: ${c.education}` : null,
-        c.goal ? `Goal: ${c.goal}` : null,
-        c.fear ? `Fear: ${c.fear}` : null,
-        c.demeanor ? `Demeanor: ${c.demeanor}` : null
-    ].filter(Boolean).join(' • ');
+    const traitCategories = {};
+    (c.traits || []).forEach(trait => {
+        const category = game.characterTraitMetadata?.[trait]?.category || "Personality";
+        const effect = game.characterTraitEffects?.[trait] || {};
+        const modifiers = Object.entries(effect).map(([key, value]) => {
+            const labels = {
+                all: "all skills",
+                diplomacy: "diplomacy",
+                martial: "martial",
+                stewardship: "stewardship",
+                intrigue: "intrigue",
+                learning: "learning",
+                health: "health",
+                fertility: "fertility",
+                combat: "combat",
+                prestigeRate: "monthly prestige",
+                pietyRate: "monthly piety",
+                wealthRate: "monthly wealth",
+                rationality: "rationality",
+                zeal: "zeal",
+                greed: "greed",
+                honor: "honor",
+                ambition: "ambition"
+            };
+            const label = labels[key];
+            return label ? `${value > 0 ? '+' : ''}${value} ${label}` : null;
+        }).filter(Boolean);
+        (traitCategories[category] ||= []).push(`${trait}${modifiers.length ? ` (${modifiers.join(', ')})` : ''}`);
+    });
+    const traitCategoryDetails = Object.entries(traitCategories)
+        .map(([category, traits]) => `<strong>${category}:</strong> ${traits.join(', ')}`)
+        .join('<br>');
+    const formatList = (value, fallback = 'None') => {
+        if (Array.isArray(value)) return value.length ? value.join(', ') : fallback;
+        return value == null || value === '' ? fallback : String(value);
+    };
+    const numericValue = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+    const educationText = c.educationTrait
+        ? `${c.educationTrait.name || 'Education'} (+${numericValue(c.educationTrait.bonus)} ${game.educationPaths?.[c.educationTrait.focus]?.label || c.educationTrait.focus || 'skill'})`
+        : (c.education || 'Uneducated');
+    const skillStats = c.stats || {};
+    const attributeRows = [
+        ['Position', c.role || 'Unknown'],
+        ['Gender', displayGender || 'Unknown'],
+        ['Status', c.status || 'Unknown'],
+        ['Spouse', spouse ? `${spouse.name || 'Unknown'}${spouse.role ? ` (${spouse.role})` : ''}` : (c.married ? 'Unconfirmed' : 'None')],
+        ['Traits', formatList(c.traits)],
+        ['Parents', parentNames.length ? parentNames.join(' and ') : 'None recorded'],
+        ['Title', `${c.title || 'Courtier'} (Tier ${numericValue(c.titleTier)})`],
+        ['Landed Titles', formatList(c.landedTitles)],
+        ['Culture', c.culture || 'Unknown'],
+        ['Religion', c.religion || 'Unknown'],
+        ['Government', c.government || game.realm?.government || 'Unknown'],
+        ['Marriage', c.married ? (c.marriageType || 'Patrilineal') : 'Unmarried'],
+        ['Bloodlines', formatList(c.bloodlines)],
+        ['Personal Wealth', `$${numericValue(c.personalWealth).toFixed(2)}B`],
+        ['Prestige', String(Math.round(numericValue(c.personalPrestige)))],
+        ['Piety', String(Math.round(numericValue(c.piety)))],
+        ['Health', `${numericValue(c.healthRating).toFixed(1)}/10`],
+        ['Fertility', `${Math.round(numericValue(c.fertility))}%`],
+        ['Combat', String(Math.round(numericValue(skillStats.personalCombat)))],
+        ['Education', educationText],
+        ['Background', c.background || 'Not recorded'],
+        ['DNA', c.dna || 'Not recorded'],
+        ['Conditions', formatList(c.healthConditions)],
+        ['Goal', c.goal || 'Not recorded'],
+        ['Fear', `${Math.round(numericValue(c.fear))}%`],
+        ['Demeanor', c.demeanor || 'Not recorded'],
+        ['Skills', `Diplomacy ${numericValue(skillStats.diplomacy)} · Martial ${numericValue(skillStats.martial)} · Stewardship ${numericValue(skillStats.stewardship)} · Intrigue ${numericValue(skillStats.intrigue)} · Learning ${numericValue(skillStats.learning)}`]
+    ];
 
     if (modalName) modalName.innerText = c.name;
-    if (modalOpinion) modalOpinion.innerText = `Gender: ${displayGender} • Opinion: ${c.opinion}/100`;
-    if (modalDetails) modalDetails.innerText = `${c.role} • Gender: ${displayGender} • Status: ${c.status} • ${spouseText} • Traits: ${c.traits ? c.traits.join(', ') : 'None'}${profileExtras ? ` • ${profileExtras}` : ''}`;
+    if (modalOpinion) modalOpinion.innerText = `Opinion: ${c.opinion ?? 0}/100`;
+    if (modalDetails) {
+        const rows = document.createDocumentFragment();
+        attributeRows.forEach(([labelText, valueText]) => {
+            const row = document.createElement('div');
+            row.className = 'character-attribute-row';
+            const label = document.createElement('span');
+            label.className = 'character-attribute-label';
+            label.textContent = labelText;
+            const value = document.createElement('span');
+            value.className = 'character-attribute-value';
+            value.textContent = String(valueText ?? 'Not recorded');
+            row.append(label, value);
+            rows.append(row);
+        });
+        modalDetails.replaceChildren(rows);
+    }
 
     const isDossierUnlocked = game.intelligenceSystem.discoveredSecrets.has(c.id);
 
@@ -1220,6 +2102,7 @@ function openCharModal(id) {
             • Secret Ambition: <strong style="color:var(--danger)">${c.secretAmbition || 'Unknown'}</strong><br>
             • Power Base: <strong>${c.powerBase || 'Court'}</strong> (${(c.followers || 1000).toLocaleString()} Followers)<br>
             • Loyalty: Personal ${c.personalLoyalty || 50}% • Dynastic ${c.dynasticLoyalty || 50}% • Fear: ${c.fear || 10}%<br>
+            • Trait effects by category:<br>${traitCategoryDetails || 'None'}<br>
             • Ideology Vector: Econ ${ideo.economic > 0 ? '+' : ''}${ideo.economic} | Auth ${ideo.authoritarian > 0 ? '+' : ''}${ideo.authoritarian} | Trad ${ideo.traditional > 0 ? '+' : ''}${ideo.traditional}<br>
             ${isDossierUnlocked ? `<span style="color:var(--danger)"><strong>Intelligence Dossier:</strong> ${c.secret}</span>` : 'No suspicious dossier unlocked. Deploy wiretap or investigate rumors.'}
         `;
@@ -1258,7 +2141,11 @@ function openCharModal(id) {
         if (game.isCharacterDeceased(c)) {
             actionBtns = `<div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--text-muted);">✝️ Deceased Historical Character</div>`;
         } else if (isSelf) {
-            actionBtns = `<div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--accent-gold); font-weight:bold;">👑 Reigning Sovereign (Active Player)</div>`;
+            actionBtns = `
+                <div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--accent-gold); font-weight:bold;">👑 Reigning Sovereign (Active Player)</div>
+                <button class="action-btn" onclick="patronizeClergy(${c.id})" ${c.piety < 25 ? 'disabled' : ''}>⛪ Patronize Clergy (-25 Piety, +4 Legitimacy)</button>
+                ${c.married ? `<button class="action-btn" onclick="divorceCharacter(${c.id})">📜 Divorce (${c.piety >= 10 ? '10 Piety' : '$0.5B'})</button>` : ''}
+            `;
         } else if (c.status === "Imprisoned") {
             actionBtns = `
                 <button class="action-btn" onclick="charAction(${c.id}, 'pardon')">🕊️ Royal Pardon</button>
@@ -1266,9 +2153,10 @@ function openCharModal(id) {
             `;
         } else {
             actionBtns = `
+                ${c.houseId === game.characters.find(ch => ch.id === game.dynasty?.headId)?.houseId && c.type === "family" ? `<button class="action-btn" onclick="designateDynasticHeir(${c.id})">👑 Designate Dynastic Heir</button>` : ''}
                 <button class="action-btn" onclick="charAction(${c.id}, 'dinner')">🍷 Host Dinner (-$0.1B)</button>
                 <button class="action-btn" onclick="charAction(${c.id}, 'bribe')">💰 Bribe (-$0.3B)</button>
-                <button class="action-btn" onclick="charAction(${c.id}, 'arrest')">🚨 Order Arrest</button>
+                ${game.theme?.id !== "palestine-1936" ? `<button class="action-btn" onclick="charAction(${c.id}, 'arrest')">🚨 Order Arrest</button>` : ''}
                 <button class="action-btn" onclick="charAction(${c.id}, 'wiretap')">👁️ Electronic Wiretap</button>
                 <button class="action-btn" onclick="charAction(${c.id}, 'marriage')">💍 Dynastic Alliance</button>
                 <button class="action-btn" onclick="charAction(${c.id}, 'plot')">🗡️ Covert Strike (-150P)</button>
@@ -1308,6 +2196,10 @@ function charAction(id, type) {
             log(`Hosted private dinner at Citadel for ${c.name}.`);
         }
     } else if (type === 'arrest') {
+        if (game.theme?.id === "palestine-1936") {
+            log("The Arab Higher Committee has no police or judicial authority to arrest anyone. Use petitions, negotiations, or public pressure.");
+            return;
+        }
         c.status = "Imprisoned";
         c.opinion -= 60;
         c.memory.push({ year: game.date.getFullYear(), delta: -60, reason: "Placed under royal arrest" });
@@ -1422,6 +2314,7 @@ function loadGame() {
             return false;
         }
         Object.assign(game, loaded);
+        if (!loaded.theme?.id) game.theme = null;
 
         game.date = loaded.date ? new Date(loaded.date) : new Date();
         if (isNaN(game.date.getTime())) game.date = new Date();
@@ -1466,18 +2359,119 @@ function confirmResetGame() {
     showNewGameModal();
 }
 
-function startNewGameConfigured(config = {}) {
-    const rulerName = config.rulerName || "Grand Duke Victor Vance";
-    const dynastyName = config.dynastyName || "House Vance";
-    const realmName = config.realmName || "Vancuria";
-    const capitalName = config.capitalName || "Capital Citadel";
-    const government = config.government || "Constitutional Monarchy";
-    const difficulty = config.difficulty || "Normal";
-    const scenario = config.scenario || "crisis";
+function configureCampaignPerspective() {
+    const jewishCampaign = document.getElementById('ng-community')?.value === "jewish-agency";
+    const values = jewishCampaign
+        ? {
+            ruler: "David Ben-Gurion",
+            organization: "Jewish Agency",
+            government: "British Mandate; Jewish Agency Community Council",
+            age: 49
+        }
+        : {
+            ruler: "Amin al-Husayni",
+            organization: "Arab Higher Committee",
+            government: "British Mandate; Arab Higher Committee Leadership",
+            age: 40
+        };
+    document.getElementById('ng-ruler-name').value = values.ruler;
+    document.getElementById('ng-dynasty-name').value = values.organization;
+    document.getElementById('ng-ruler-age').value = values.age;
+    const government = document.getElementById('ng-government');
+    government.innerHTML = `<option value="${values.government}" selected>${values.government}</option>`;
+}
 
-    game.date = new Date(2026, 0, 1);
+function startNewGameConfigured(config = {}) {
+    if (typeof game.applyPalestine1936Scenario === 'function') game.applyPalestine1936Scenario();
+    const jewishCampaign = config.playerCommunity === "jewish-agency";
+    game.theme.playerCommunity = jewishCampaign ? "jewish-agency" : "arab-higher-committee";
+    game.theme.playerConduct = { score: 0, label: "Peaceful community organizer", actions: [] };
+    game.theme.roleplayEventState = { nextAtMonth: 2, sequence: 0 };
+    game.theme.communityRelations = 35;
+    if (jewishCampaign) {
+        game.theme.title = "Palestine, 1936 — Jewish Agency";
+        game.theme.subtitle = "Jewish community leadership under the British Mandate";
+        game.theme.leaderTitle = "Jewish Agency Executive";
+        game.theme.historicalNote = "You lead a Jewish community organization under British Mandate rule. The campaign focuses on civic life, labor, diplomacy, security, and relations among communities; it is not a sovereign government.";
+        game.theme.jewishCampaign = { support: 48, security: 35, diplomacy: 35, relief: 0 };
+        game.realm.rulerId = 7;
+        game.realm.heirId = 8;
+        game.realm.government = config.government || "British Mandate; Jewish Agency Community Council";
+        game.dynasty.headId = 7;
+        game.dynasty.heirId = 8;
+        game.dynasty.name = config.dynastyName || "Jewish Agency";
+        game.dynasty.reputation = "Jewish community leadership";
+        game.dynasty.branches = [
+            { id: "agency", name: "Jewish Agency Executive", headId: 7, seats: ["Jerusalem"], loyalty: 65, ambition: "Community security, civic development, and political representation" }
+        ];
+        game.houses.push({ id: "house_jewish_agency", name: "Jewish Agency Council", type: "Political organization", headId: 7, wealth: 5, prestige: 720, loyaltyToCrown: 55, status: "Active" });
+        const leader = game.characters.find(character => character.id === 7);
+        if (leader) {
+            leader.houseId = "house_jewish_agency";
+            leader.type = "family";
+            leader.isPlayer = true;
+            leader.role = "Jewish Agency Executive";
+            leader.government = game.realm.government;
+        }
+        game.characters
+            .filter(character => character.id === 1 || character.id === 2)
+            .forEach(character => { character.type = "cabinet"; });
+        game.characters.forEach(character => {
+            if (character.id !== 7) character.isPlayer = false;
+        });
+        game.characters.push({
+            id: 8, name: "Ruth Cohen", gender: "Female", houseId: "house_jewish_agency",
+            type: "family", role: "Community Council Successor", age: 36, health: 82,
+            opinion: 65, ambition: 58, ambitionGoal: "Expand civic services and community dialogue",
+            personalLoyalty: 70, dynasticLoyalty: 70, followers: 12000,
+            powerBase: "Jewish community councils", ideology: { economic: -5, authoritarian: -10, traditional: 0, nationalist: 15, centralized: -5 },
+            claimStrength: 55, publicSupport: 54, traits: ["Diligent", "Diplomatic"],
+            isPlayer: false, status: "Active", married: false, children: [],
+            baseStats: { diplomacy: 13, martial: 5, stewardship: 12, intrigue: 8, learning: 14 },
+            culture: "Jewish Palestinian", religion: "Jewish", government: game.realm.government
+        });
+        game.parties.push(
+            { id: "jewish-agency", name: "Jewish Agency", seats: 0, popularity: 44, leaderId: 7, stance: "Community representation and civic development", ideology: { economic: 0, authoritarian: 0, traditional: 0, nationalist: 20, centralized: 10 } },
+            { id: "jewish-labor", name: "Jewish Labor Council", seats: 0, popularity: 30, leaderId: 8, stance: "Labor rights and community services", ideology: { economic: -20, authoritarian: -10, traditional: 0, nationalist: 10, centralized: 0 } }
+        );
+        const jewishDemographic = game.demographics.find(group => group.id === "jewish");
+        if (jewishDemographic) jewishDemographic.approval = 52;
+        game.revolution.active = false;
+        game.revolution.stage = "dormant";
+        game.revolution.revolutionDeclared = false;
+        game.revolution.fervor = 0;
+        game.revolution.organization = 20;
+        game.revolution.popularSupport = 48;
+        game.revolution.leaders = [7, 8];
+        game.regime.revolutionaryPressure = 15;
+        game.succession.designatedHeirId = 8;
+        game.monthActions = [{
+            headline: "JEWISH AGENCY COMMUNITY CAMPAIGN OPENS",
+            lead: "The Jewish Agency Executive convenes community representatives to address labor, civic services, political representation, and relations among Palestine's communities."
+        }];
+    } else {
+        game.theme.jewishCampaign = null;
+    }
+
+    const rulerName = config.rulerName || (jewishCampaign ? "David Ben-Gurion" : "Amin al-Husayni");
+    const dynastyName = config.dynastyName || (jewishCampaign ? "Jewish Agency" : "Arab Higher Committee");
+    const realmName = config.realmName || "Palestine (British Mandate)";
+    const capitalName = config.capitalName || "Jerusalem";
+    const government = config.government || (jewishCampaign ? "British Mandate; Jewish Agency Community Council" : "British Mandate; Arab Higher Committee Leadership");
+    const difficulty = config.difficulty || "Normal";
+    const scenario = config.scenario || "1936-strike";
+    const rulerAge = Math.max(16, Math.min(70, Math.floor(Number(config.rulerAge) || 40)));
+    const rulerFocus = game.educationPaths?.[config.rulerFocus] ? config.rulerFocus : "stewardship";
+    const rulerTrait = ["Genius", "Quick", "Strong", "Inbred", "Imbecile"].includes(config.rulerTrait)
+        ? config.rulerTrait : null;
+    const traitAgeCost = { Genius: 10, Quick: 5, Strong: 3, Inbred: -5, Imbecile: -10 };
+
+    game.date = new Date(1936, 3, 25);
     game.totalMonthsPassed = 0;
+    game.gameOver = false;
+    game.technology = { military: 0, economic: 0, cultural: 0 };
     game.usedEvents = new Set();
+    game.succession.designatedHeirId = null;
     
     game.realm.name = realmName;
     game.realm.capital = capitalName;
@@ -1491,24 +2485,34 @@ function startNewGameConfigured(config = {}) {
     }
 
     const ruler = typeof getRulerCharacter === 'function' ? getRulerCharacter() : null;
+    game.characters.forEach(character => { character.government = government; });
     if (ruler) {
         ruler.name = rulerName;
+        ruler.age = Math.max(16, Math.min(80, rulerAge + (traitAgeCost[rulerTrait] || 0)));
+        ruler.baseStats ||= { diplomacy: 8, martial: 8, stewardship: 8, intrigue: 8, learning: 8 };
+        ruler.baseStats[rulerFocus] = Math.min(20, (Number(ruler.baseStats[rulerFocus]) || 8) + 4);
+        if (rulerTrait) game.addCharacterTrait(ruler, rulerTrait);
+        ruler.educationTrait = null;
+        ruler.aptitude = 80;
+        game.initializeCharacterProfile(ruler);
+        game.applyCharacterEducation(ruler, rulerFocus, 3, false);
     }
 
     // Apply scenario modifier
     const scenarioMap = {
-        stable: { approval: 70, fervor: 10, treasury: 5.0, coupRisk: 5 },
-        crisis: { approval: 48, fervor: 35, treasury: 5.0, coupRisk: 15 },
-        revolution: { approval: 32, fervor: 75, treasury: 5.0, coupRisk: 30 },
-        military: { approval: 45, fervor: 25, treasury: 5.0, coupRisk: 40 }
+        "1936-strike": { approval: 48, fervor: 35, treasury: 5.0, coupRisk: 0 },
+        stable: { approval: 70, fervor: 10, treasury: 5.0, coupRisk: 0 },
+        crisis: { approval: 48, fervor: 35, treasury: 5.0, coupRisk: 0 },
+        revolution: { approval: 32, fervor: 75, treasury: 5.0, coupRisk: 0 },
+        military: { approval: 45, fervor: 25, treasury: 5.0, coupRisk: 0 }
     };
-    const mod = scenarioMap[scenario] || scenarioMap.crisis;
+    const mod = scenarioMap[scenario] || scenarioMap["1936-strike"];
     game.realm.approval = mod.approval;
     game.realm.treasury = mod.treasury;
     if (game.revolution) {
         game.revolution.fervor = mod.fervor;
-        game.revolution.active = mod.fervor >= 70;
-        game.revolution.stage = mod.fervor >= 70 ? "agitation" : "dormant";
+        game.revolution.active = scenario === "1936-strike" || scenario === "crisis" || mod.fervor >= 70;
+        game.revolution.stage = game.revolution.active ? "agitation" : "dormant";
     }
     if (game.regime) game.regime.revolutionaryPressure = mod.fervor;
     if (game.military) {
@@ -1516,40 +2520,47 @@ function startNewGameConfigured(config = {}) {
         game.military.officerConspiracy = Math.min(100, mod.coupRisk + 30);
     }
     game.difficultyRules = {
-        eventChance: difficulty === "Story" ? 0.18 : difficulty === "Hard" ? 0.38 : difficulty === "Brutal" ? 0.5 : 0.3,
         economicPressure: difficulty === "Story" ? 0.75 : difficulty === "Brutal" ? 1.35 : difficulty === "Hard" ? 1.15 : 1
     };
 
     // Reset intelligence
     game.intelligenceSystem = {
-        agency: "Directorate of National Security",
-        domestic: 72, foreign: 48, cyber: 81, counterIntel: 64,
+        agency: "Political and community networks",
+        domestic: 20, foreign: 12, cyber: 0, counterIntel: 8,
         activeWiretaps: new Set(),
         discoveredSecrets: new Set(),
         rumors: [], cases: []
     };
 
     if (typeof updateUI === 'function') updateUI();
-    if (typeof log === 'function') log(`👑 A new reign begins! ${rulerName} of ${dynastyName} rules ${realmName}.`);
+    if (typeof log === 'function') log(`The campaign begins in April 1936. ${rulerName} leads the ${dynastyName} under British Mandate rule.`);
 }
 
 function confirmStartNewGame() {
-    const rulerName = document.getElementById('ng-ruler-name')?.value || "Grand Duke Victor Vance";
-    const dynastyName = document.getElementById('ng-dynasty-name')?.value || "House Vance";
-    const realmName = document.getElementById('ng-realm-name')?.value || "Vancuria";
-    const capitalName = document.getElementById('ng-capital-name')?.value || "Capital Citadel";
-    const government = document.getElementById('ng-government')?.value || "Constitutional Monarchy";
+    const rulerName = document.getElementById('ng-ruler-name')?.value || "Amin al-Husayni";
+    const dynastyName = document.getElementById('ng-dynasty-name')?.value || "Arab Higher Committee";
+    const realmName = document.getElementById('ng-realm-name')?.value || "Palestine (British Mandate)";
+    const capitalName = document.getElementById('ng-capital-name')?.value || "Jerusalem";
+    const government = document.getElementById('ng-government')?.value || "British Mandate; Arab Higher Committee Leadership";
     const difficulty = document.getElementById('ng-difficulty')?.value || "Normal";
-    const scenario = document.getElementById('ng-scenario')?.value || "crisis";
+    const scenario = document.getElementById('ng-scenario')?.value || "1936-strike";
+    const rulerAge = document.getElementById('ng-ruler-age')?.value || 40;
+    const rulerFocus = document.getElementById('ng-ruler-focus')?.value || "stewardship";
+    const rulerTrait = document.getElementById('ng-ruler-trait')?.value || "none";
+    const playerCommunity = document.getElementById('ng-community')?.value || "arab-higher-committee";
 
     const newGameConfig = {
+        playerCommunity,
         rulerName,
         dynastyName,
         realmName,
         capitalName,
         government,
         difficulty,
-        scenario
+        scenario,
+        rulerAge,
+        rulerFocus,
+        rulerTrait
     };
 
     // Rebuild from the default registry so no old campaign state leaks into a scenario.
@@ -1559,38 +2570,97 @@ function confirmStartNewGame() {
     location.reload();
 }
 
-function acceptMarriageProposal(proposalId) {
+function acceptMarriageProposal(proposalId, marriageType = "patrilineal") {
     const idx = game.marriageProposals.findIndex(p => p.id === proposalId);
     if (idx === -1) return;
     const p = game.marriageProposals[idx];
     const vanceChar = game.characters.find(c => c.id === p.vanceCharId);
 
-    if (vanceChar) {
-        const partner = game.generateCharacter({
-            name: p.candidateName,
-            gender: vanceChar.gender === "Male" ? "Female" : "Male",
-            houseId: p.houseId,
-            type: "family",
-            role: "Spouse & Consort",
-            age: Math.max(18, Math.min(45, vanceChar.age + (Math.random() * 8 - 4))),
-            traits: ["Diplomatic", "Calm"],
-            status: "Active"
+    if (p.isBetrothal) {
+        const partner = game.characters.find(character => character.id === p.candidateId);
+        if (!vanceChar || !partner || vanceChar.age < 12 || partner.age < 12 ||
+            vanceChar.married || partner.married || vanceChar.betrothed || partner.betrothed ||
+            game.isCharacterDeceased(vanceChar) || game.isCharacterDeceased(partner)) {
+            log("Betrothal could not proceed: one of the proposed characters is no longer eligible.");
+            game.marriageProposals.splice(idx, 1);
+            updateUI();
+            return false;
+        }
+        marriageType = p.marriageType || marriageType;
+        vanceChar.betrothed = true;
+        vanceChar.betrothedTo = partner.id;
+        partner.betrothed = true;
+        partner.betrothedTo = vanceChar.id;
+        game.betrothedCouples ||= [];
+        game.betrothedCouples.push({
+            firstCharacterId: vanceChar.id,
+            secondCharacterId: partner.id,
+            marriageType
         });
-        game.setSpouse(vanceChar, partner);
-        game.realm.prestige += 50;
-        game.realm.treasury += p.wealthGain;
-        const targetHouse = game.houses.find(h => h.id === p.houseId);
-        if (targetHouse) targetHouse.loyaltyToCrown = Math.min(100, targetHouse.loyaltyToCrown + p.loyaltyGain);
+        game.marriageProposals.splice(idx, 1);
+        log(`${vanceChar.name} and ${partner.name} are betrothed. Their marriage will be formalized when both reach age 16.`);
+        updateUI();
+        return true;
+    }
 
-        log(`MARRIAGE CELEBRATED: ${vanceChar.name} married ${p.candidateName} of ${p.houseName} (+$${p.wealthGain}B Treasury, +${p.loyaltyGain}% Loyalty).`);
+    if (vanceChar) {
+        const partner = p.candidateId
+            ? game.characters.find(character => character.id === p.candidateId)
+            : game.generateCharacter({
+                name: p.candidateName,
+                gender: vanceChar.gender === "Male" ? "Female" : "Male",
+                houseId: p.houseId,
+                type: "family",
+                role: "Spouse & Consort",
+                age: Math.max(18, Math.min(45, vanceChar.age + (Math.random() * 8 - 4))),
+                traits: ["Diplomatic", "Calm"],
+                status: "Active"
+            });
+        if (!partner || vanceChar.married || partner.married || vanceChar.age < 16 || partner.age < 16 ||
+            game.isCharacterDeceased(vanceChar) || game.isCharacterDeceased(partner) ||
+            (p.candidateId && !getEligibleMarriageCandidates(vanceChar.id).some(candidate => candidate.id === partner.id))) {
+            log("Marriage could not proceed: one of the proposed characters is no longer eligible.");
+            game.marriageProposals.splice(idx, 1);
+            updateUI();
+            return false;
+        }
+
+        marriageType = p.marriageType || marriageType;
+        const proposerRank = Number(vanceChar.titleTier) || 0;
+        const partnerRank = Number(partner.titleTier) || 0;
+        const proposerPrestige = Number(vanceChar.personalPrestige) || 0;
+        const partnerPrestige = Number(partner.personalPrestige) || 0;
+        game.setSpouse(vanceChar, partner, marriageType);
+        const rankDifference = Math.abs(proposerRank - partnerRank);
+        if (rankDifference) {
+            const lowerRank = proposerRank < partnerRank ? vanceChar : partner;
+            const higherRank = lowerRank === vanceChar ? partner : vanceChar;
+            lowerRank.personalPrestige = (Number(lowerRank.personalPrestige) || 0) + rankDifference * 100;
+            higherRank.personalPrestige = Math.max(0, (Number(higherRank.personalPrestige) || 0) - Math.max(0, rankDifference - 1) * 100);
+        }
+        vanceChar.personalPrestige = (Number(vanceChar.personalPrestige) || 0) + partnerPrestige * 0.02;
+        partner.personalPrestige = (Number(partner.personalPrestige) || 0) + proposerPrestige * 0.02;
+        game.realm.prestige += 50;
+        game.realm.treasury += Number(p.wealthGain) || 0;
+        game.setRelation(vanceChar.id, partner.id, 80, "Marriage Alliance", true);
+        const spouseHouse = game.houses.find(house => house.id === partner.houseId);
+        const spouseHouseHead = spouseHouse && game.characters.find(character => character.id === spouseHouse.headId);
+        if (spouseHouseHead && spouseHouseHead.id !== vanceChar.id && spouseHouseHead.id !== partner.id) {
+            game.setRelation(vanceChar.id, spouseHouseHead.id, 70, "Dynastic Alliance", true);
+        }
+        const targetHouse = game.houses.find(h => h.id === p.houseId);
+        if (targetHouse) targetHouse.loyaltyToCrown = Math.min(100, targetHouse.loyaltyToCrown + (Number(p.loyaltyGain) || 0));
+
+        log(`MARRIAGE CELEBRATED: ${vanceChar.name} married ${partner.name} of ${p.houseName} under ${marriageType} marriage. A dynastic alliance was formed.`);
         game.generationalTimeline.unshift({
             year: game.date.getFullYear(),
-            text: `${vanceChar.name} married ${p.candidateName} of ${p.houseName}.`
+            text: `${vanceChar.name} married ${partner.name} of ${p.houseName} in a ${marriageType} union.`
         });
     }
 
     game.marriageProposals.splice(idx, 1);
     updateUI();
+    return true;
 }
 
 function rejectMarriageProposal(proposalId) {
@@ -1601,9 +2671,13 @@ function rejectMarriageProposal(proposalId) {
 
 function adjustBudgetSector(sector, delta) {
     const exp = game.budget.expenditure;
+    if (sector === 'colonyHealthcare' && exp[sector] === undefined) exp[sector] = 0;
     if (exp[sector] !== undefined) {
-        exp[sector] = Math.max(0.1, +(exp[sector] + delta).toFixed(2));
-        log(`FISCAL DECREE: Adjusted ${sector.toUpperCase()} expenditure by ${delta >= 0 ? '+' : ''}$${delta}B/mo (New Allocation: $${exp[sector]}B/mo).`);
+        const minimum = sector === 'colonyHealthcare' ? 0 : 0.1;
+        exp[sector] = Math.max(minimum, +(exp[sector] + delta).toFixed(2));
+        log(game.theme?.id === "palestine-1936"
+            ? `FISCAL DECREE: Adjusted ${sector.toUpperCase()} allocation by P£${Math.abs(delta).toFixed(2)}M/month (New Allocation: P£${exp[sector].toFixed(2)}M/month).`
+            : `FISCAL DECREE: Adjusted ${sector.toUpperCase()} expenditure by ${delta >= 0 ? '+' : ''}$${delta}B/mo (New Allocation: $${exp[sector]}B/mo).`);
         updateUI();
     }
 }

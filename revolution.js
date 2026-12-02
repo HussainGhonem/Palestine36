@@ -111,13 +111,16 @@ function spawnRevolutionaryCell() {
     };
 
     r.cells.push(cell);
-    log(`🕳️ UNDERGROUND CELL ESTABLISHED in ${prov.name} — secrecy ${cell.secrecy}%`);
+    log(game.theme?.id === "palestine-1936"
+        ? `Local volunteer network organized in ${prov.name}.`
+        : `🕳️ UNDERGROUND CELL ESTABLISHED in ${prov.name} — secrecy ${cell.secrecy}%`);
     return cell;
 }
 
 // ─── EXPAND CELLS MONTHLY ─────────────────────────────────────────────────────
 function expandRevolutionaryCells() {
     const r = game.revolution;
+    if (game.theme?.id === "palestine-1936" && !["insurrection", "revolution", "civil_war"].includes(r.stage)) return;
     if (r.organization < 15) return;
 
     const chancePerOrg = 0.25 + (r.organization / 100) * 0.30;
@@ -171,10 +174,10 @@ function tickRevolutionStats() {
 
     // Process Revolutionary Fervor Tiers (0-100%)
     const fervor = game.revolution?.fervor || 0;
-    if (fervor >= 100 && !game.activeEvent) {
+    if (game.theme?.id !== "palestine-1936" && fervor >= 100 && !game.activeEvent) {
         // Trigger 100% Crisis Event
         triggerRevolution100Crisis();
-    } else if (fervor >= 75) {
+    } else if (game.theme?.id !== "palestine-1936" && fervor >= 75) {
         // Spawn revolutionary defector/leader if none exist
         if (r.leaders.length < 3 && Math.random() < 0.25) {
             const newLeader = spawnRevolutionaryLeader("Revolutionary Commander", rChoice(["Republican", "Socialist", "Radical"]));
@@ -187,7 +190,7 @@ function tickRevolutionStats() {
 }
 
 function triggerRevolution100Crisis() {
-    if (game.activeEvent) return;
+    if (game.activeEvent || game.theme?.id === "palestine-1936") return;
     const choices = [
         {
             text: "💬 Open Immediate Negotiations with the Revolutionary Council",
@@ -269,6 +272,34 @@ function checkRegimeChangeConditions() {
     }
 }
 
+function resolvePalestinianUprisingOutcome() {
+    const r = game.revolution;
+    if (
+        game.theme?.id !== "palestine-1936" ||
+        !r?.revolutionDeclared ||
+        r.revolutionSucceeded ||
+        game.theme.alternateHistoryOutcome
+    ) return false;
+
+    if ((Number(r.frontScore) || 0) >= 100 || (Number(r.mandateSecurityManpower) || 0) <= 0) {
+        r.frontScore = 100;
+        r.activeOperations = [];
+        log("The uprising has reached a decisive victory. British Mandate authorities can no longer maintain control; an alternate-history interim administration is forming.");
+        triggerRegimeChange();
+        return true;
+    }
+
+    if ((Number(r.frontScore) || 0) <= -100 || (Number(r.armedManpower) || 0) <= 0) {
+        r.frontScore = -100;
+        r.activeOperations = [];
+        log("The uprising has been decisively defeated. British Mandate authorities retain control; political organizing must continue under renewed pressure.");
+        triggerRevolutionCrushed();
+        return true;
+    }
+
+    return false;
+}
+
 function triggerRegimeChange() {
     const r = game.revolution;
     r.revolutionSucceeded = true;
@@ -282,6 +313,46 @@ function triggerRegimeChange() {
                  game.characters.find(c => c.status === "Active");
     }
     const leaderName = leader ? leader.name : "the Revolutionary Council";
+    if (game.theme?.id === "palestine-1936") {
+        const administration = "Palestinian interim administration (alternate-history outcome)";
+        game.constitution.headOfState = administration;
+        game.realm.government = administration;
+        game.realm.regime = "Interim administration";
+        game.realm.name = "Palestine (Interim Administration)";
+        game.realm.approval = Math.max(game.realm.approval || 0, 55);
+        game.realm.legitimacy = Math.max(game.realm.legitimacy || 0, 60);
+        game.theme.alternateHistoryOutcome = true;
+        game.theme.historicalNote = "Alternate-history outcome: a negotiated interim Palestinian administration has replaced British Mandate rule. This is a speculative game result, not a claim about actual events.";
+        game.constitution.parliamentPower = "A representative system remains to be negotiated";
+        if (leader) {
+            game.characters.forEach(character => { character.isPlayer = character.id === leader.id; });
+            leader.isPlayer = true;
+            leader.role = "Chair of the Palestinian interim administration (You)";
+            game.dynasty.headId = leader.id;
+            game.realm.rulerId = leader.id;
+        }
+        game.generationalTimeline.unshift({
+            year: game.date.getFullYear(),
+            text: `ALTERNATE HISTORY: ${leaderName} leads a Palestinian interim administration after British Mandate authority loses control.`
+        });
+        log(`In this alternate-history campaign, ${leaderName} assumes responsibility for a Palestinian interim administration.`);
+        game.aiDirector.eventQueue.push({
+            id: "palestinian_interim_administration",
+            title: "PALESTINIAN INTERIM ADMINISTRATION",
+            desc: "In this alternate-history outcome, British Mandate authority has lost control of political administration. The new leadership must build civic institutions while the territory's international status remains unresolved.",
+            choices: [
+                { text: "Open negotiations with Britain", act: () => {
+                    game.realm.legitimacy = Math.min(100, game.realm.legitimacy + 8);
+                    const britain = game.diplomacy.powers.find(power => power.id === "britain");
+                    if (britain) britain.relations = Math.min(100, (Number(britain.relations) || 0) + 5);
+                    log("Negotiations are proposed to establish a political transition.");
+                } },
+                { text: "Build local civic administration", act: () => { game.realm.stability = Math.min(100, game.realm.stability + 8); log("Local civic administration receives priority."); } },
+                { text: "Consult political and community leaders", act: () => { game.revolution.popularSupport = Math.min(100, game.revolution.popularSupport + 8); log("Political and community consultations begin."); } }
+            ]
+        });
+        return;
+    }
 
     log(`🔴 THE OLD ORDER FALLS. ${leaderName} leads the revolutionary government.`);
 
@@ -323,12 +394,24 @@ function triggerRevolutionCrushed() {
     const r = game.revolution;
     r.crushed = true;
     r.active = false;
+    r.civilWar = false;
     r.stage = "dormant";
 
-    log("⚔️ THE REVOLUTION HAS BEEN CRUSHED. Royal order restored.");
+    log(game.theme?.id === "palestine-1936"
+        ? "British Mandate authorities suppress the movement; political organizing is forced underground."
+        : "⚔️ THE REVOLUTION HAS BEEN CRUSHED. Royal order restored.");
     game.realm.stability = Math.min(100, game.realm.stability + 20);
     game.military.readiness = Math.min(100, game.military.readiness + 10);
     game.regime.revolutionaryPressure = Math.max(0, game.regime.revolutionaryPressure - 40);
+
+    const remainingCombatants = Math.max(0, Number(r.armedManpower) || 0);
+    if (remainingCombatants && typeof addPrisoners === 'function') {
+        addPrisoners({ revolutionaries: remainingCombatants });
+        r.woundedRebels = 0;
+        log(`🔒 ${remainingCombatants.toLocaleString()} remaining revolutionary combatants taken into custody.`);
+    }
+    r.armedManpower = 0;
+    r.woundedRebels = 0;
 
     // Imprison revolutionary leaders
     r.leaders.forEach(lid => {
@@ -336,6 +419,7 @@ function triggerRevolutionCrushed() {
         if (ldr && ldr.status === "Active") {
             ldr.status = "Imprisoned";
             ldr.imprisoned = true;
+            if (typeof registerPrisonerCharacter === 'function') registerPrisonerCharacter(ldr, 'revolutionaries');
             log(`🔒 ${ldr.name} has been imprisoned.`);
         }
     });
@@ -343,7 +427,15 @@ function triggerRevolutionCrushed() {
     r.cells = [];
     r.organizations = [];
 
-    game.aiDirector.eventQueue.push({
+    game.aiDirector.eventQueue.push(game.theme?.id === "palestine-1936" ? {
+        id: "palestinian_movement_suppressed",
+        title: "MANDATE AUTHORITIES SUPPRESS THE MOVEMENT",
+        desc: "British Mandate authorities have disrupted the organized movement and detained some leaders. Political grievances remain unresolved, and future organizing will take place under greater pressure.",
+        choices: [
+            { text: "Appeal for detainees' release", act: () => { game.realm.legitimacy = Math.min(100, game.realm.legitimacy + 5); log("The committee appeals for the release of detained organizers."); } },
+            { text: "Rebuild community networks quietly", act: () => { game.revolution.organization = Math.min(100, game.revolution.organization + 5); log("Community networks begin rebuilding under pressure."); } }
+        ]
+    } : {
         id: "revolution_crushed",
         title: "⚔️ THE CAPITAL RESTORED — REVOLUTION CRUSHED",
         desc: "Royal forces have broken the back of the revolutionary movement. The capital is secured. Revolutionary leaders are in custody.\n\nConsequences: Underground movement remains. Children of imprisoned leaders will remember.",
@@ -377,15 +469,22 @@ const revolutionEventChain = [
                 act: () => { const r = game.revolution; game.military.readiness += 15; game.realm.approval -= 15; game.regime.revolutionaryPressure = Math.min(100, game.regime.revolutionaryPressure + 5); r.governmentResponse += 25; log("State of Emergency declared."); }
             },
             {
-                text: "🔒 Arrest suspected leaders (chance to capture, +20 underground org if martyr)",
+                text: game.theme?.id === "palestine-1936" ? "📣 Demand the British authorities arrest suspected leaders (petition, no committee arrest power)" : "🔒 Arrest suspected leaders (chance to capture, +20 underground org if martyr)",
                 act: () => {
                     const r = game.revolution;
+                    if (game.theme?.id === "palestine-1936") {
+                        game.theme.communityRelations = Math.max(0, (game.theme.communityRelations || 35) - 2);
+                        r.governmentResponse = Math.min(100, (r.governmentResponse || 0) + 2);
+                        log("The committee petitioned British Mandate authorities for arrests; it cannot detain people itself. The demand drew press attention and strained community relations.");
+                        return;
+                    }
                     r.governmentResponse += 20;
                     if (r.leaders.length > 0 && Math.random() < 0.45) {
                         const lid = r.leaders[0];
                         const ldr = game.characters.find(c => c.id === lid);
                         if (ldr && !ldr.imprisoned) {
                             ldr.status = "Imprisoned"; ldr.imprisoned = true;
+                            if (typeof registerPrisonerCharacter === 'function') registerPrisonerCharacter(ldr, 'revolutionaries');
                             log(`🔒 ${ldr.name} ARRESTED. Martyrdom risk rises.`);
                             r.organization += 20; r.popularSupport += 10; // martyr effect
                         }
@@ -431,6 +530,7 @@ const revolutionEventChain = [
                     const ldr = r.leaders[0] ? game.characters.find(c => c.id === r.leaders[0]) : null;
                     if (ldr && Math.random() < 0.5) {
                         ldr.status = "Imprisoned"; ldr.imprisoned = true;
+                        if (typeof registerPrisonerCharacter === 'function') registerPrisonerCharacter(ldr, 'revolutionaries');
                         log(`${ldr.name} ARRESTED AND IMPRISONED.`);
                         r.organization += 25; r.popularSupport += 15; // martyr spike
                     } else {
@@ -527,6 +627,7 @@ const revolutionEventChain = [
 
 // ─── FIRE NEXT REVOLUTION EVENT ───────────────────────────────────────────────
 function fireNextRevolutionEvent() {
+    if (game.theme?.id === "palestine-1936") return;
     const r = game.revolution;
     if (r.cooldown > 0 || game.activeEvent) return;
 
@@ -556,11 +657,48 @@ function fireNextRevolutionEvent() {
 // ─── ACTIVATION: SPAWN THE FULL MOVEMENT ─────────────────────────────────────
 function activateRevolutionaryMovement() {
     const r = game.revolution;
+    if (game.theme?.id === "palestine-1936") {
+        r.active = true;
+        r.stage = "agitation";
+        r.fervor = game.regime.revolutionaryPressure;
+        r.popularSupport = Math.max(r.popularSupport || 0, 25);
+        r.organization = Math.max(r.organization || 0, 10);
+        r.armedManpower = 0;
+        r.woundedRebels = 0;
+        r.rebelWounded = 0;
+        r.rebelDeaths = 0;
+        r.clashes = 0;
+        r.governmentCasualties = 0;
+        r.rebelCasualties = 0;
+        r.governmentDeaths = 0;
+        r.governmentWounded = 0;
+        r.governmentCaptives = 0;
+        r.rebelCaptives = 0;
+        r.deaths = 0;
+        r.mandateSecurityManpower = Math.max(25000, Number(r.mandateSecurityManpower) || 0);
+        r.mandateSecurityWounded = 0;
+        r.mandateDeaths = 0;
+        r.mandateWounded = 0;
+        log("Political organizing regains momentum under British Mandate rule.");
+        return;
+    }
     r.active = true;
     r.stage = "agitation";
     r.fervor = game.regime.revolutionaryPressure;
     r.popularSupport = rInt(25, 40);
     r.organization = rInt(10, 20);
+    r.armedManpower = Math.round(10000 + (r.armedSupport || 0) * 700);
+    r.woundedRebels = 0;
+    r.rebelWounded = 0;
+    r.rebelDeaths = 0;
+    r.clashes = 0;
+    r.governmentCasualties = 0;
+    r.rebelCasualties = 0;
+    r.governmentDeaths = 0;
+    r.governmentWounded = 0;
+    r.governmentCaptives = 0;
+    r.rebelCaptives = 0;
+    r.deaths = 0;
 
     log("⚠️ REVOLUTIONARY MOVEMENT DETECTED — The underground has broken the surface.");
 
@@ -594,6 +732,8 @@ function activateRevolutionaryMovement() {
 // ─── MAIN MONTHLY TICK (called from simulateMonth) ───────────────────────────
 function simulateRevolution() {
     const r = game.revolution;
+
+    if (game.theme?.id === "palestine-1936" && resolvePalestinianUprisingOutcome()) return;
 
     // 1. TRIGGER: Force activation at 100% fervor
     if (game.regime.revolutionaryPressure >= 100 && !r.active && !r.crushed && !r.revolutionSucceeded) {

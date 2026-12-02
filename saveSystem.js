@@ -266,8 +266,10 @@ function loadSaveContainer(saveData) {
     validateSave(migrated);
 
     const restoredGame = deserializeGameState(migrated.game);
+    if (!restoredGame.theme?.id) restoredGame.theme = null;
     // Preserve methods on game instance while copying state properties
     Object.assign(window.game, restoredGame);
+    if (typeof initializeCommunityWorks === 'function') initializeCommunityWorks(window.game);
 
     if (typeof updateUI === 'function') updateUI();
     if (typeof hideTitleScreen === 'function') hideTitleScreen();
