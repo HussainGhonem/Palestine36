@@ -154,7 +154,7 @@ function createSaveContainer() {
         gameName: "Dynasty & State",
         timestamp: new Date().toISOString(),
         metadata: {
-            realmName: game.realm?.name || "Vancuria",
+            realmName: game.realm?.name || "Palestine",
             rulerName: ruler?.name || "Sovereign",
             dynastyName: game.dynasty?.name || "House Vance",
             dateStr: game.date instanceof Date ? game.date.toDateString() : String(game.date),
@@ -320,7 +320,7 @@ function checkContinuePreview() {
             preview.innerHTML = `
                 <div style="font-weight:bold; color:var(--accent-gold); margin-bottom:4px;">CONTINUE CAMPAIGN</div>
                 <div><strong>${meta.dynastyName || 'House Vance'}</strong> • ${meta.rulerName || 'Sovereign'}</div>
-                <div>${meta.dateStr || ''} | ${meta.realmName || 'Vancuria'}</div>
+                <div>${meta.dateStr || ''} | ${meta.realmName || 'Palestine'}</div>
                 <div>Prestige: <span style="color:var(--accent-gold)">${meta.prestige || 1000}</span> | Approval: <span style="color:var(--success)">${meta.approval || 50}%</span></div>
             `;
         }

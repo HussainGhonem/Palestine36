@@ -1,13 +1,5 @@
 // main.js – Initialization
 
-// Initialize Portrait System (Canvas + Blender hybrid)
-if (typeof initPortraitSystem === 'function') {
-    initPortraitSystem({
-        portraitCachePath: './portraits/',
-        useBlenderRenders: true
-    });
-}
-
 // Initialize UI display and title screen
 const pendingNewGame = sessionStorage.getItem('pending_new_game');
 let startedConfiguredGame = false;

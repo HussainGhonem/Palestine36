@@ -82,7 +82,7 @@ function updateUI() {
     setSafeText('dynasty-icon', game.theme?.id === "palestine-1936" ? (jewishCampaign ? 'J' : 'A') : 'V');
     setSafeText('dynasty-name', game.theme?.id === "palestine-1936"
         ? `${game.dynasty?.name || (jewishCampaign ? 'Jewish Agency' : 'Arab Higher Committee')} • ${game.realm?.name || 'Palestine (British Mandate)'}`
-        : `${game.dynasty?.name || 'House Vance'} of ${game.realm?.name || 'Vancuria'} • ${game.realm?.government || 'Constitutional Monarchy'} • ${game.realm?.difficulty || 'Normal'}`);
+        : `${game.dynasty?.name || 'Community Leadership'} of ${game.realm?.name || 'Palestine'} • ${game.realm?.government || 'British Mandate'} • ${game.realm?.difficulty || 'Normal'}`);
     const leadSupport = jewishCampaign
         ? Number(game.theme.jewishCampaign?.support) || 48
         : Number(game.revolution?.popularSupport) || 52;
@@ -616,6 +616,20 @@ function renderMilitaryManpower() {
 function renderMilitaryProcurement() {
     const panel = document.getElementById('military-procurement-panel');
     if (!panel || !game.military) return;
+    if (game.theme?.id === "palestine-1936") {
+        const revolution = game.revolution || {};
+        panel.innerHTML = `
+            <h3 style="color:var(--accent-gold);margin-bottom:8px;">Community Organization</h3>
+            <p style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;">Support local relief, communications, and political coordination through the campaign's community leadership.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;font-size:0.76rem;">
+                <div>Campaign funds: <strong>${typeof formatCampaignMoney === 'function' ? formatCampaignMoney(game.realm?.treasury || 0) : `P£${(Number(game.realm?.treasury) || 0).toFixed(1)}M`}</strong></div>
+                <div>Organization: <strong>${Math.round(Number(revolution.organization) || 0)}%</strong></div>
+                <div>Public support: <strong>${Math.round(Number(revolution.popularSupport) || 0)}%</strong></div>
+            </div>
+            <button class="action-btn primary" style="margin-top:10px;" onclick="fundCommunityOrganizing()">Fund community organizing (P£0.1M)</button>
+        `;
+        return;
+    }
     const military = game.military;
     military.procurementPrograms ||= [];
     const faction = game.factions?.find(f => f.id === 2);
@@ -653,12 +667,11 @@ function renderDiplomacyPowers() {
     const grid = document.getElementById('foreign-powers-grid');
     if (!grid) return;
     grid.innerHTML = "";
-    const defaultPopulations = { belvar: 18.6, orlov: 42.3, qamar: 15.8, norland: 31.2 };
     game.diplomacy.powers.forEach(p => {
         let color = p.relations >= 50 ? 'var(--success)' : (p.relations <= 0 ? 'var(--danger)' : 'var(--accent-gold)');
         const status = p.war ? 'WAR' : (p.embargo ? 'SANCTIONS' : (p.boycotted ? 'BOYCOTT' : (p.economicAgreement ? 'TRADE PACT' : 'NORMAL')));
         const statusColor = p.war ? 'var(--danger)' : (p.embargo ? 'var(--warning)' : 'var(--success)');
-        const population = Number.isFinite(Number(p.population)) ? Math.max(0, Number(p.population)) : (defaultPopulations[p.id] || 0);
+        const population = Number.isFinite(Number(p.population)) ? Math.max(0, Number(p.population)) : null;
         grid.innerHTML += `
             <div class="dash-card">
                 <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
@@ -666,7 +679,7 @@ function renderDiplomacyPowers() {
                     <span style="color:${color}; font-weight:bold; font-size:0.8rem;">Rel: ${p.relations}</span>
                 </div>
                 <p style="font-size:0.72rem; color:var(--text-muted); margin-bottom:4px;">Leader: ${p.leader} • Stance: ${p.stance}</p>
-                <p style="font-size:0.75rem; color:var(--accent-gold); margin-bottom:4px;">Population: <strong>${population.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M</strong></p>
+                ${population === null ? '' : `<p style="font-size:0.75rem; color:var(--accent-gold); margin-bottom:4px;">Population: <strong>${population.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}M</strong></p>`}
                 <p style="font-size:0.75rem; color:var(--accent-blue); margin-bottom:4px;">${game.theme?.id === "palestine-1936" ? "Regional ties" : "Bilateral Trade"}: <strong>${game.theme?.id === "palestine-1936" ? p.stance : `$${p.trade}B/yr`}</strong></p>
                 <p style="font-size:0.68rem; color:${statusColor}; margin-bottom:8px;">Status: <strong>${status}</strong> • Tension ${p.borderTension || 0}%</p>
                 <div style="display:grid; gap:6px;">
@@ -1332,15 +1345,15 @@ function publishNewspaper() {
         const [title, tag] = outlets[currentMediaOutlet] || outlets.state;
         if (titleEl) titleEl.innerText = title;
         if (biasTagEl) biasTagEl.innerText = tag;
-    } else if (currentMediaOutlet === 'state') {
-        if (titleEl) titleEl.innerText = "The Crown Gazette";
-        if (biasTagEl) biasTagEl.innerText = "OFFICIAL STATE DISPATCH • CAPITAL CITADEL";
-    } else if (currentMediaOutlet === 'opposition') {
-        if (titleEl) titleEl.innerText = "The Vanguard";
-        if (biasTagEl) biasTagEl.innerText = "INDEPENDENT REFORMIST PRESS • POPULAR VOICE";
     } else {
-        if (titleEl) titleEl.innerText = "Palace Whisper";
-        if (biasTagEl) biasTagEl.innerText = "TABLOID DISPATCH • UNCONFIRMED RUMORS";
+        const outlets = {
+            state: ["The Jerusalem Bulletin", "JERUSALEM • BRITISH MANDATE PALESTINE"],
+            opposition: ["Political Voices", "PALESTINIAN POLITICAL ORGANIZATIONS"],
+            tabloid: ["Community Notices", "LOCAL REPORTS • VERIFY BEFORE SHARING"]
+        };
+        const [title, tag] = outlets[currentMediaOutlet] || outlets.state;
+        if (titleEl) titleEl.innerText = title;
+        if (biasTagEl) biasTagEl.innerText = tag;
     }
 
     let headline = "", lead = "";
@@ -1361,13 +1374,8 @@ function publishNewspaper() {
 
     const socialFeedContainer = document.getElementById('social-feed-container');
     if (socialFeedContainer) {
-        const posts = game.theme?.id === "palestine-1936" ? [] : [
-            { handle: "@citizen_482", text: "My monthly electricity bill doubled again.", tag: "#VancuriaNow" },
-            { handle: "@royalist_91", text: "At least the regional maglev transit lines are actually running on schedule.", tag: "#VanceStrong" },
-            { handle: "@reformist_voice", text: `Crown spending on digital surveillance reaches unprecedented highs.`, tag: "#PrivacyFirst" },
-            { handle: "@trade_analyst", text: `Vancurian Krona trading at 1 KR = $${game.currency.usdExchange} USD.`, tag: "#MarketWatch" }
-        ];
-        if (game.theme?.id === "palestine-1936" && !posts.length) {
+        const posts = [];
+        if (!posts.length) {
             socialFeedContainer.innerHTML = '<div class="social-card">No community notices have been recorded.</div>';
             return;
         }

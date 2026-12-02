@@ -319,26 +319,27 @@ function completePalestinianUprising() {
     saveGame();
 }
 
-function defenseProcurement(categoryId = 'armored') {
-    if (game.theme?.id === "palestine-1936") {
-        const cost = 0.1;
-        if (game.realm.treasury < cost) {
-            log("Community organizing could not be funded: committee funds are insufficient.");
-            return;
-        }
-        game.realm.treasury -= cost;
-        game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + 3);
-        game.revolution.popularSupport = Math.min(100, (game.revolution.popularSupport || 0) + 2);
-        game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + 2);
-        log("Committee funds support local relief, communications, and political organizing.");
-        game.monthActions.push({
-            headline: "LOCAL ORGANIZING EXPANDS",
-            lead: "The Arab Higher Committee allocates funds to strengthen community relief and political coordination."
-        });
-        updateUI();
+function fundCommunityOrganizing() {
+    if (game.theme?.id !== "palestine-1936") return;
+    const cost = 0.1;
+    if ((Number(game.realm?.treasury) || 0) < cost) {
+        log("Community organizing could not be funded: campaign funds are insufficient.");
         return;
     }
+    game.realm.treasury -= cost;
+    game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + 3);
+    game.revolution.popularSupport = Math.min(100, (game.revolution.popularSupport || 0) + 2);
+    game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + 2);
+    const community = game.theme.playerCommunity === "jewish-agency" ? "Jewish Agency" : "Arab Higher Committee";
+    log(`${community} funds support local relief, communications, and political organizing.`);
+    game.monthActions.push({
+        headline: "LOCAL ORGANIZING EXPANDS",
+        lead: `${community} allocates funds to strengthen community relief and political coordination.`
+    });
+    updateUI();
+}
 
+function defenseProcurement(categoryId = 'armored') {
     const specification = PROCUREMENT_PROGRAMS[categoryId] || PROCUREMENT_PROGRAMS.armored;
     const military = game.military;
     const cost = specification.cost;
@@ -2140,16 +2141,29 @@ function openCharModal(id) {
         let actionBtns = '';
         if (game.isCharacterDeceased(c)) {
             actionBtns = `<div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--text-muted);">✝️ Deceased Historical Character</div>`;
+        } else if (isSelf && game.theme?.id === "palestine-1936") {
+            actionBtns = `
+                <div style="grid-column:1/-1;text-align:center;padding:8px;color:var(--accent-gold);font-weight:bold;">Community Political Lead (You)</div>
+                ${c.married ? `<button class="action-btn" onclick="divorceCharacter(${c.id})">Record Separation</button>` : ''}
+            `;
         } else if (isSelf) {
             actionBtns = `
                 <div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--accent-gold); font-weight:bold;">👑 Reigning Sovereign (Active Player)</div>
                 <button class="action-btn" onclick="patronizeClergy(${c.id})" ${c.piety < 25 ? 'disabled' : ''}>⛪ Patronize Clergy (-25 Piety, +4 Legitimacy)</button>
                 ${c.married ? `<button class="action-btn" onclick="divorceCharacter(${c.id})">📜 Divorce (${c.piety >= 10 ? '10 Piety' : '$0.5B'})</button>` : ''}
             `;
+        } else if (c.status === "Imprisoned" && game.theme?.id === "palestine-1936") {
+            actionBtns = `<button class="action-btn" onclick="petitionDetaineeRelease(${c.id})">Petition Mandate authorities for release</button>`;
         } else if (c.status === "Imprisoned") {
             actionBtns = `
                 <button class="action-btn" onclick="charAction(${c.id}, 'pardon')">🕊️ Royal Pardon</button>
                 <button class="action-btn" onclick="charAction(${c.id}, 'execute')">☠️ Execute Treason</button>
+            `;
+        } else if (game.theme?.id === "palestine-1936") {
+            actionBtns = `
+                <button class="action-btn" onclick="charAction(${c.id}, 'dinner')">Request political meeting (P£0.1M)</button>
+                <button class="action-btn" onclick="charAction(${c.id}, 'bribe')">Offer community relief support (P£0.3M)</button>
+                ${isAllied ? `<button class="action-btn" onclick="breakAllianceWith(${c.id})">End political cooperation</button>` : `<button class="action-btn" onclick="formAllianceWith(${c.id})">Build political cooperation</button>`}
             `;
         } else {
             actionBtns = `
@@ -2191,9 +2205,10 @@ function charAction(id, type) {
         if (game.realm.treasury >= 0.1) {
             game.realm.treasury -= 0.1;
             c.opinion = Math.min(100, c.opinion + 15);
-            c.memory.push({ year: game.date.getFullYear(), delta: 15, reason: "Hosted Citadel dinner" });
+            const palestineCampaign = game.theme?.id === "palestine-1936";
+            c.memory.push({ year: game.date.getFullYear(), delta: 15, reason: palestineCampaign ? "Held a political meeting" : "Hosted Citadel dinner" });
             game.improveRelation(game.dynasty.headId, c.id, 10);
-            log(`Hosted private dinner at Citadel for ${c.name}.`);
+            log(palestineCampaign ? `Held a political meeting with ${c.name}.` : `Hosted private dinner at Citadel for ${c.name}.`);
         }
     } else if (type === 'arrest') {
         if (game.theme?.id === "palestine-1936") {
@@ -2211,8 +2226,10 @@ function charAction(id, type) {
     } else if (type === 'pardon') {
         c.status = "Active";
         c.opinion += 30;
-        c.memory.push({ year: game.date.getFullYear(), delta: 30, reason: "Granted royal pardon" });
-        log(`Granted royal pardon to ${c.name}.`);
+        const palestineCampaign = game.theme?.id === "palestine-1936";
+        c.imprisoned = false;
+        c.memory.push({ year: game.date.getFullYear(), delta: 30, reason: palestineCampaign ? "Released after a political petition" : "Granted royal pardon" });
+        log(palestineCampaign ? `${c.name} was released after political representations to the Mandate authorities.` : `Granted royal pardon to ${c.name}.`);
     } else if (type === 'execute') {
         log(`Executed ${c.name} following tribunal sentencing.`);
         game.characters = game.characters.filter(x => x.id !== c.id);
@@ -2220,8 +2237,9 @@ function charAction(id, type) {
         if (game.realm.treasury >= 0.3) {
             game.realm.treasury -= 0.3;
             c.opinion = Math.min(100, c.opinion + 25);
-            c.memory.push({ year: game.date.getFullYear(), delta: 25, reason: "Discretionary funds transfer" });
-            log(`Authorized discretionary transfers to ${c.name}.`);
+            const palestineCampaign = game.theme?.id === "palestine-1936";
+            c.memory.push({ year: game.date.getFullYear(), delta: 25, reason: palestineCampaign ? "Received community relief support" : "Discretionary funds transfer" });
+            log(palestineCampaign ? `Community relief support was provided to ${c.name}'s local work.` : `Authorized discretionary transfers to ${c.name}.`);
         }
     } else if (type === 'wiretap') {
         game.intelligenceSystem.activeWiretaps.add(c.id);
@@ -2252,6 +2270,23 @@ function charAction(id, type) {
         log(`Conferred sovereign honors upon ${c.name}.`);
     }
 
+    updateUI();
+}
+
+function petitionDetaineeRelease(id) {
+    if (game.theme?.id !== "palestine-1936") return;
+    const character = game.characters.find(item => item.id === id && item.status === "Imprisoned");
+    if (!character) return;
+    character.memory ||= [];
+    character.memory.push({ year: game.date.getFullYear(), delta: 2, reason: "Political leadership petitioned the Mandate authorities for release" });
+    game.revolution.popularSupport = Math.min(100, (Number(game.revolution.popularSupport) || 0) + 1);
+    game.dynasty.influence = Math.min(100, (Number(game.dynasty.influence) || 0) + 1);
+    game.monthActions.push({
+        headline: "PETITION FOR DETAINEE RELEASE",
+        lead: `${character.name} remains in Mandate custody while community leaders press the authorities to review the detention.`
+    });
+    log(`Political leaders petition the British Mandate authorities for ${character.name}'s release; the decision remains with the authorities.`);
+    closeModal();
     updateUI();
 }
 
