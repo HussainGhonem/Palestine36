@@ -4,13 +4,16 @@
 let totalSurveillanceUpkeep = 0;
 const MIN_WOUNDED_DURATION_MONTHS = 60;
 
-function simulateDay() {
+function simulateDay(suppressDailyRender = false) {
     if (game.activeEvent || game.gameOver) return;
+    if (typeof clearCampaignUndo === 'function') clearCampaignUndo();
 
     if (!(game.date instanceof Date) || isNaN(game.date.getTime())) {
         game.date = new Date(game.date || Date.now());
     }
     game.date.setDate(game.date.getDate() + 1);
+
+    if (typeof processPalestineHistoricalTimeline === 'function') processPalestineHistoricalTimeline();
 
     const dateDisplay = document.getElementById('date-display');
     if (dateDisplay) {
@@ -18,8 +21,10 @@ function simulateDay() {
     }
 
     if (game.date.getDate() !== 25) {
-        saveGame();
-        updateUI();
+        if (!suppressDailyRender) {
+            saveGame();
+            updateUI();
+        }
         return;
     }
 
@@ -36,6 +41,7 @@ function simulateMonth() {
     game.date.setDate(1);
     game.date.setMonth(game.date.getMonth() + 1);
     game.date.setDate(Math.min(dayOfMonth, new Date(game.date.getFullYear(), game.date.getMonth() + 1, 0).getDate()));
+    if (typeof processPalestineHistoricalTimeline === 'function') processPalestineHistoricalTimeline();
 
     const dateDisplay = document.getElementById('date-display');
     if (dateDisplay) {
@@ -85,9 +91,12 @@ function simulateMonthlySystems() {
 
     game.totalMonthsPassed = (game.totalMonthsPassed || 0) + 1;
 
+    if (typeof processPalestineHistoricalTimeline === 'function') processPalestineHistoricalTimeline();
+
     // Monthly event processor
     processEventsMonthly();
     processPendingWarDecision();
+    if (typeof processPalestineCampaignEnding === 'function') processPalestineCampaignEnding();
 
     publishWorldInformationEcosystem();
 
@@ -1901,8 +1910,10 @@ function evaluateDynastyExtinction() {
 game.endDynastyCampaign = function() {
     if (game.gameOver) return;
     game.gameOver = true;
+    game.gameOverReason = "No living leadership continuity candidate remains";
     if (typeof setSpeed === "function") setSpeed(0);
-    if (typeof log === "function") log("GAME OVER: The ruling dynasty has no living heir. The crown passes beyond the playable house.");
+    if (typeof log === "function") log("CAMPAIGN ENDED: No eligible political leadership successor remains.");
+    if (game.theme?.id === "palestine-1936" && typeof showCampaignEnding === "function") showCampaignEnding(game.gameOverReason);
     if (typeof updateUI === "function") updateUI();
 };
 
@@ -1971,6 +1982,7 @@ function evaluateSuccessionContest(deadRuler) {
             log(`The political leadership campaign ends after ${deadRuler.name}'s death because no active continuity candidate remains.`);
             game.gameOver = true;
             game.gameOverReason = "No active political continuity candidate";
+            if (typeof showCampaignEnding === "function") showCampaignEnding(game.gameOverReason);
             return;
         }
 

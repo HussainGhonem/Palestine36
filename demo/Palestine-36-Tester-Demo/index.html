@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Palestine, 1936 — The General Strike</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <!-- TITLE SCREEN OVERLAY -->
+    <div id="title-screen" class="title-screen" role="dialog" aria-modal="true" aria-labelledby="game-title">
+        <div class="title-background-ambient"></div>
+        <div class="title-content">
+            <div class="title-emblem">&#x1F1F5;&#x1F1F8;</div>
+            <h1 class="title-main" id="game-title">PALESTINE <span class="title-amp">1936</span></h1>
+            <p class="title-subtitle" id="game-subtitle">THE GENERAL STRIKE • UNDER THE BRITISH MANDATE</p>
+            <div class="title-divider"></div>
+            <div class="title-menu-buttons">
+                <button class="title-btn primary" onclick="showNewGameModal()">NEW GAME</button>
+                <button class="title-btn" onclick="showLoadGameModal()">LOAD GAME</button>
+                <button class="title-btn" id="btn-continue-game" onclick="continueSavedGame()">CONTINUE</button>
+                <button class="title-btn" onclick="showSettingsModal()">SETTINGS</button>
+                <button class="title-btn" onclick="showCreditsModal()">CREDITS</button>
+            </div>
+            <div id="first-run-guide" class="historical-briefing" style="max-width:560px;margin:14px auto 0;text-align:left;">
+                <strong>Your first month</strong>
+                <span>Start in the Bulletin. Open Districts to hold a meeting, organize a local committee, or fund public works. Use Politics for constituencies, Resources for the modeled committee budget, Networks for reports, and Regional Contacts for political delegations. The +1 Month button advances to the next monthly tick and pauses for dated dispatches. Historical dates are fixed; later choices are simulations.</span>
+                <button class="action-btn" onclick="startTutorial()" style="margin-top:8px;">Start the guided tour</button>
+            </div>
+            <div id="continue-preview-card" class="continue-preview-card" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- HEADER -->
+    <header>
+        <div class="dynasty-badge" onclick="switchMainView('dynasty')">
+            <div class="dynasty-crest" id="dynasty-icon">V</div>
+            <div class="realm-info">
+                <h1 id="ruler-title-name">Arab Higher Committee Chairman — Amin al-Husayni</h1>
+                <small id="dynasty-name">Arab Higher Committee • Palestine under British Mandate</small>
+            </div>
+        </div>
+        <div class="stats-groups" aria-label="Campaign metrics">
+            <div class="stats-primary">
+                <div class="stat-item" tabindex="0" title="Spendable committee or agency funds. Actions and projects spend funds; monthly campaign receipts and costs can change the balance." aria-label="Spendable funds. Actions and projects spend funds; monthly campaign receipts and costs can change the balance."><span id="stat-treasury-label">COMMITTEE FUNDS</span><span id="stat-treasury" style="color:var(--accent-gold)">P£5.00M</span></div>
+                <div class="stat-item" tabindex="0" title="Modeled community or movement support. Campaign actions, event choices, and later consequences can change it; it is not historical polling." aria-label="Modeled support. Campaign actions, event choices, and later consequences can change it; it is not historical polling."><span id="stat-approval-label">APPROVAL</span><span id="stat-approval">48%</span></div>
+                <div class="stat-item" tabindex="0" title="An abstract measure of community conditions. Local actions, disruption, and events can change it; it is not a historical statistic." aria-label="Modeled community conditions. Local actions, disruption, and events can change it; it is not a historical statistic."><span id="stat-stability-label">LOCAL STABILITY</span><span id="stat-stability">48%</span></div>
+                <div class="stat-item" tabindex="0" title="A simplified model of Mandate response, or transition pressure in an alternate-history ending. Political actions and events can change it; it is not a historical measurement." aria-label="Modeled Mandate response. Political actions and events can change it; it is not a historical measurement."><span id="stat-coup-label">MODELED MANDATE RESPONSE</span><span id="stat-coup" style="color:var(--warning)">45%</span></div>
+            </div>
+            <details class="stats-more">
+                <summary>More context (6)</summary>
+                <div class="stats-secondary">
+                    <div class="stat-item" tabindex="0" title="A modeled local-economy estimate, not audited historical GDP. Economic simulation, disruption, and projects can affect it." aria-label="Modeled local economy estimate. Economic simulation, disruption, and projects can affect it."><span>MODELED LOCAL ECONOMY*</span><span id="stat-gdp">P£82.4M</span></div>
+                    <div class="stat-item" tabindex="0" title="Modeled public or Mandate liabilities. Budget changes and economic simulation can affect this estimate." aria-label="Modeled public liabilities. Budget changes and economic simulation can affect this estimate."><span id="stat-debt-label">MANDATE DEBT</span><span id="stat-debt" style="color:var(--danger)">P£0.2M</span></div>
+                    <div class="stat-item" tabindex="0" title="The campaign's display currency and exchange-rate context. It describes financial values; it is not itself adjustable." aria-label="Campaign display currency and exchange-rate context. It describes financial values; it is not itself adjustable."><span>CURRENCY</span><span id="stat-currency" style="color:var(--accent-blue)">P£ (at sterling parity)</span></div>
+                    <div class="stat-item" tabindex="0" title="An abstract modeled legitimacy or Agency influence measure. Political actions and event choices can change it; it is not a historical poll." aria-label="Modeled legitimacy or Agency influence. Political actions and event choices can change it; it is not a historical poll."><span id="stat-legitimacy-label">MOVEMENT LEGITIMACY (MODELED)</span><span id="stat-legitimacy">54%</span></div>
+                    <div class="stat-item" tabindex="0" title="A modeled measure of political standing. Leadership and campaign actions can change it; it is not a historical office or poll." aria-label="Modeled political standing. Leadership and campaign actions can change it."><span>POLITICAL STANDING</span><span id="stat-prestige">890</span></div>
+                    <div class="stat-item" tabindex="0" title="An abstract leadership-strain meter. Leadership events and choices can raise or relieve it; it is a gameplay measure, not a diagnosis." aria-label="Modeled leadership strain. Leadership events and choices can raise or relieve it."><span>LEADERSHIP STRAIN</span><span id="stat-stress" style="color:var(--danger)">25/100</span></div>
+                </div>
+            </details>
+        </div>
+        <div class="time-controls">
+            <span id="date-display" style="margin-right: 8px; font-weight: bold; color: var(--accent-blue);">25 Apr 1936</span>
+            <button class="time-btn active" id="btn-pause" onclick="setSpeed(0)">&#x23F8;</button>
+            <button class="time-btn" id="btn-play" onclick="setSpeed(1)">&#x25B6;</button>
+            <button class="time-btn" id="btn-fast" onclick="setSpeed(2)">&#x23E9;</button>
+            <button class="time-btn" id="btn-bypass-month" onclick="bypassMonth()" title="Advance to the next monthly tick, pausing for dated dispatches">+1 Month</button>
+            <button class="time-btn" id="btn-reset" style="margin-left: 6px; border: 1px solid var(--danger); color: var(--danger);" onclick="confirmResetGame()" title="Reset saved state and start a new campaign">&#x2699;&#xFE0F; New Game</button>
+        </div>
+    </header>
+    <div id="campaign-action-feedback" class="campaign-action-feedback" role="status" aria-live="polite" aria-atomic="true" hidden>
+        <span id="campaign-action-feedback-text"></span>
+        <div class="campaign-action-feedback-controls">
+            <button type="button" class="action-btn" onclick="undoLastCampaignAction()">Undo</button>
+            <button type="button" class="action-btn" aria-label="Dismiss action feedback" onclick="dismissCampaignActionFeedback()">Dismiss</button>
+        </div>
+    </div>
+
+    <!-- 9-VIEW TOP NAVIGATION BAR -->
+    <div class="nav-bar" role="tablist" aria-label="Campaign views">
+        <button class="nav-btn active" onclick="switchMainView('overview')">📰 BULLETIN</button>
+        <button class="nav-btn" onclick="switchMainView('dynasty')">👥 LEADERSHIP</button>
+        <button class="nav-btn" onclick="switchMainView('factions')">🏛️ POLITICS</button>
+        <button class="nav-btn" onclick="switchMainView('economy')">💰 RESOURCES</button>
+        <button class="nav-btn" onclick="switchMainView('map')">🗺️ DISTRICTS</button>
+        <button class="nav-btn" onclick="switchMainView('military')">🤝 ORGANIZATION</button>
+        <button class="nav-btn" onclick="switchMainView('intel')">🕵️ NETWORKS</button>
+        <button class="nav-btn" onclick="switchMainView('diplomacy')">🌐 REGIONAL CONTACTS</button>
+        <button class="nav-btn" onclick="switchMainView('legacy')">📜 CHRONICLE</button>
+    </div>
+
+    <div id="dynasty-game-over" style="display:none;position:fixed;inset:0;z-index:5000;background:rgba(2,6,23,0.94);align-items:center;justify-content:center;padding:20px;">
+        <div class="modal-content" style="max-width:560px;text-align:center;">
+            <h2 style="color:var(--danger);font-family:serif;">THE LEADERSHIP NETWORK HAS ENDED</h2>
+            <p style="color:var(--text-muted);line-height:1.6;">No eligible leadership successor remains. This campaign is over.</p>
+            <button class="action-btn primary" onclick="document.getElementById('dynasty-game-over').style.display='none';showNewGameModal()">Begin a New Campaign</button>
+            <button class="action-btn" onclick="document.getElementById('dynasty-game-over').style.display='none';showTitleScreen()">Return to Title Screen</button>
+        </div>
+    </div>
+    <div id="tutorial-modal" class="modal">
+        <div class="modal-content" style="max-width:560px;">
+            <h2 style="color:var(--accent-gold);margin-bottom:10px;">How to Play</h2>
+            <div id="tutorial-step" style="line-height:1.6;color:var(--text-main);"></div>
+            <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px;">
+                <button class="action-btn" onclick="advanceTutorial(-1)">Back</button>
+                <button class="action-btn" data-dialog-close onclick="closeTutorial()">Close</button>
+                <button class="action-btn primary" onclick="advanceTutorial(1)">Next</button>
+            </div>
+        </div>
+    </div>
+    <div id="campaign-ending" class="modal">
+        <div class="modal-content" style="max-width:680px;">
+            <h2 id="ending-title" style="color:var(--accent-gold);margin-bottom:8px;">Campaign Summary</h2>
+            <div id="ending-summary"></div>
+            <button class="action-btn primary" data-dialog-close style="margin-top:12px;" onclick="closeCampaignEnding()">Continue reviewing campaign</button>
+        </div>
+    </div>
+
+    <!-- MAIN LAYOUT -->
+    <div class="main-layout">
+        <!-- SIDEBAR -->
+        <div class="sidebar">
+            <div class="sidebar-tabs" role="tablist" aria-label="Character categories">
+                <button class="tab-btn active" onclick="switchTab('family')">Leadership</button>
+                <button class="tab-btn" onclick="switchTab('cabinet')">Political & Mandate Figures</button>
+            </div>
+            <div class="character-list" id="court-list"></div>
+        </div>
+
+        <!-- VIEWPORT PANELS -->
+        <div class="viewport">
+
+            <!-- 1. WORLD / GAZETTE -->
+            <div id="view-overview" class="view-panel">
+                <div id="campaign-objective-card"></div>
+                <div class="historical-briefing">
+                    <strong>Historical baseline &amp; scenario note</strong>
+                    <span id="historical-setting-note">Documented baseline: the general strike began on 19 April 1936 and the Arab Higher Committee was formed on 25 April. You lead a political movement, not a sovereign state. Choices and outcomes that diverge from the historical record are marked alternate history; modeled values are estimates for gameplay, not historical measurements. See the Historical Notes and Sources in the project documentation.</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                    <div class="newspaper-tabs">
+                        <button class="media-tab-btn active" id="tab-press-state" onclick="switchMediaOutlet('state')">📰 The Jerusalem Bulletin</button>
+                        <button class="media-tab-btn" id="tab-press-opp" onclick="switchMediaOutlet('opposition')">&#x270A; Political Voices</button>
+                        <button class="media-tab-btn" id="tab-press-tabloid" onclick="switchMediaOutlet('tabloid')">📜 Community Notices</button>
+                    </div>
+                    <span style="font-size:0.75rem; color:var(--accent-gold); font-weight:bold;">Palestine • April 1936 • Historical baseline; later headlines are simulated</span>
+                </div>
+
+                <div class="newspaper-panel" id="newspaper-panel">
+                    <div class="news-header">
+                        <h2 id="news-outlet-title">The Jerusalem Bulletin</h2>
+                        <div class="news-subbar">
+                            <span id="news-date">APRIL 1936 EDITION</span>
+                            <span id="news-bias-tag">JERUSALEM • BRITISH MANDATE PALESTINE</span>
+                            <span>PALESTINE POUND</span>
+                        </div>
+                    </div>
+                    <div class="news-grid">
+                        <div class="headline-story">
+                            <h3 id="news-headline">THE ARAB HIGHER COMMITTEE IS FORMED</h3>
+                            <p id="news-lead">The committee is established on 25 April to coordinate Palestinian Arab political leadership, following the general strike that began six days earlier.</p>
+                        </div>
+                        <div class="side-stories" id="news-sides">
+                <div class="side-story"><h4>Historical context: Strike Committees</h4><p>Local committees formed in several towns during April 1936. This summary reflects the documented context; later reports are simulated.</p></div>
+                            <div class="side-story"><h4>Petitions Reach Jerusalem</h4><p>Community representatives press Mandate officials over political representation and public order.</p></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel" id="social-panel">
+                    <h4 style="color:var(--accent-blue); margin-bottom:6px; font-size:0.75rem; text-transform:uppercase;">Community Noticeboard</h4>
+                    <div class="social-timeline" id="social-feed-container"></div>
+                </div>
+
+                <div class="grid-4">
+                    <div class="dash-card"><small id="dash-parliament-label" style="color:var(--text-muted)">POLITICAL INFLUENCE</small><h3 id="dash-parliament" style="color:var(--accent-blue)">48%</h3><small><span id="dash-trust-label">Trust</span>: <span id="dash-parl-trust" style="color:var(--accent-gold)">48%</span> • <span id="dash-opposition-label">Other blocs</span>: <span id="dash-opp">45%</span></small></div>
+                    <div class="dash-card"><small id="dash-public-label" style="color:var(--text-muted)">PUBLIC CONFIDENCE</small><h3 id="dash-rep" style="color:var(--success)">55%</h3><small><span id="dash-support-label">Movement support</span>: <span id="dash-fear" style="color:var(--accent-gold)">52%</span> • <span id="dash-corruption-label">Economic strain</span>: <span id="dash-corruption">12%</span></small></div>
+                    <div class="dash-card"><small id="dash-legitimacy-label" style="color:var(--text-muted)">MOVEMENT LEGITIMACY</small><h3 id="dash-legitimacy" style="color:var(--success)">54%</h3><small><span id="dash-continuity-label">Leadership continuity</span>: <span id="dash-security">48%</span></small></div>
+                    <div class="dash-card"><small id="dash-rev-label" style="color:var(--text-muted)">MANDATE PRESSURE</small><h3 id="dash-rev" style="color:var(--warning)">45%</h3><small><span id="dash-community-label">Community organization</span>: <span id="dash-judiciary">35%</span></small></div>
+                </div>
+
+                <div class="panel" style="flex:1; display:flex; flex-direction:column;">
+                    <h4 style="color:var(--text-muted); margin-bottom:6px; text-transform:uppercase; font-size:0.72rem;">Political Chronicle</h4>
+                    <div id="log" style="flex:1; overflow-y:auto; font-family:monospace; font-size:0.78rem; color:#94a3b8; line-height:1.5;"></div>
+                </div>
+            </div>
+
+            <!-- 2. DYNASTY -->
+            <div id="view-dynasty" class="view-panel" style="display:none;">
+                <div class="dash-card">
+                    <h3 id="succession-dashboard-title" style="color:var(--accent-gold);margin-bottom:8px;">Leadership Continuity & Political Skills</h3>
+                    <div id="succession-system-container"></div>
+                </div>
+                <div class="dash-card">
+                    <h3 id="dynasty-view-title" style="color:var(--accent-gold);">ARAB HIGHER COMMITTEE — LEADERSHIP NETWORK</h3>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:8px; font-size:0.8rem;">
+                        <div><span id="dyn-prestige-label">Movement Standing</span>: <strong id="dyn-prestige" style="color:var(--accent-gold)">890</strong></div>
+                        <div><span id="dyn-wealth-label">Committee Funds</span>: <strong id="dyn-wealth">P£5.0M</strong></div>
+                        <div><span id="dyn-favor-label">Public Support</span>: <strong id="dyn-favor">55%</strong></div>
+                        <div><span id="dyn-influence-label">Political Influence</span>: <strong id="dyn-influence">54%</strong></div>
+                        <div><span id="dyn-security-label">Leadership Continuity</span>: <strong id="dyn-security">48%</strong></div>
+                        <div>Political Role: <strong style="color:var(--accent-blue)" id="dyn-reputation">National representation</strong></div>
+                    </div>
+                </div>
+
+                <div class="dash-card">
+                    <h3 style="color:var(--accent-gold); margin-bottom:6px;">Leadership & Community Activities</h3>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+                        <button class="action-btn" onclick="hostLifestyleEvent('gala')">🗣️ Convene political leaders</button>
+                        <button class="action-btn" onclick="hostLifestyleEvent('retreat')">🌿 Visit local communities</button>
+                        <button class="action-btn" onclick="hostLifestyleEvent('inspection')">🤝 Meet civic organizers</button>
+                    </div>
+                </div>
+
+                <div class="panel" id="marriage-panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:12px;">Community Leadership Proposals</h3>
+                    <div class="grid-3" id="marriage-proposals-container"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:12px;">🏛️ Political Organizations & Networks</h3>
+                    <div class="grid-3" id="competing-houses-grid"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:12px;">Leadership and Community Connections</h3>
+                    <div id="dynasty-tree-visualizer" style="font-family:monospace; font-size:0.85rem; line-height:1.8; color:var(--text-main); overflow-x:auto;"></div>
+                </div>
+            </div>
+
+            <!-- 3. POLITICS -->
+            <div id="view-factions" class="view-panel" style="display:none;">
+                <div class="dash-card">
+                    <h3 style="color:var(--accent-gold); margin-bottom:4px;">POLITICAL ORGANIZATION & INFLUENCE</h3>
+                    <div class="parliament-bar" id="parliament-seat-bar"></div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted);">
+                        <span id="campaign-lead-party">Arab Higher Committee: 42%</span>
+                        <span id="campaign-other-parties">Other political organizations: 58%</span>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Mandate Political Framework</h3>
+                    <div class="grid-3" id="constitution-editor-container"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Political Parties Ecosystem</h3>
+                    <div class="grid-3" id="parties-grid"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Demographic Sector Approval & Polling</h3>
+                    <div class="grid-3" id="demographics-grid"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Political and Social Constituencies</h3>
+                    <div class="grid-3" id="factions-grid"></div>
+                </div>
+
+                <!-- REVOLUTIONARY CRISIS ENGINE DASHBOARD -->
+                <div class="panel">
+                    <h3 id="campaign-actions-title" style="color:#dc2626; margin-bottom:8px;">&#x2691; Political Movement & Campaign Conduct</h3>
+                    <div id="revolution-dashboard"></div>
+                </div>
+            </div>
+
+            <!-- 4. ECONOMY -->
+            <div id="view-economy" class="view-panel" style="display:none;">
+                <div class="panel" id="national-workforce-panel"></div>
+                <div class="dash-card">
+                    <h3 style="color:var(--accent-gold); margin-bottom:6px;">Committee Funds & Public Resources</h3>
+                    <div id="budget-ledger-container" style="margin-bottom:10px;"></div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button class="action-btn primary" onclick="collectCommunityContributions(1.0)">Seek community contributions (+P£1M)</button>
+                        <button class="action-btn primary" onclick="collectCommunityContributions(5.0)">Seek major contributions (+P£5M)</button>
+                        <button class="action-btn" onclick="adjustTax(1)">📈 Increase local contributions</button>
+                        <button class="action-btn" onclick="adjustTax(-1)">📉 Reduce local contributions</button>
+                    </div>
+                </div>
+
+                <div class="panel" id="corporations-panel">
+                <h3 style="color: var(--accent-gold); margin-bottom:8px;">Local Businesses and Agricultural Cooperatives</h3>
+                    <div class="grid-3" id="corporations-grid"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Strategic Commodities & Global Market</h3>
+                    <div class="grid-4" id="commodities-grid"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Community Works</h3>
+                    <div class="grid-3" id="projects-grid"></div>
+                </div>
+
+            </div>
+
+            <!-- 5. REALM MAP -->
+            <div id="view-map" class="view-panel" style="display:none;">
+                <div class="map-container">
+                    <div class="map-primary-row">
+                    <div class="map-svg-wrap">
+                        <svg viewBox="100 45 390 1080" role="group" aria-label="Interactive historic Palestine map with eight gameplay districts" preserveAspectRatio="xMidYMid meet">
+<defs><clipPath id="historic-palestine-outline"><path d="M 442.62499,60.15625 C 442.46403,60.189567 442.40844,60.514352 442.31249,61.3125 C 442.22076,62.074053 441.77925,63.201449 441.31249,63.875 C 440.85083,64.540948 440.46875,65.341814 440.46874,65.65625 C 440.46859,65.970652 439.92944,66.759894 439.24999,67.40625 C 438.07651,68.522374 437.99998,68.678281 437.99999,70.4375 C 437.99984,72.184171 437.95682,72.342919 436.93749,73.15625 L 435.84374,74.03125 L 435.84374,76.71875 C 435.84359,78.197043 436.02159,79.754846 436.21874,80.1875 C 436.41572,80.620124 436.64378,80.96875 436.74999,80.96875 C 436.82166,80.96872 437.01131,80.273168 437.21874,79.40625 C 436.52246,82.887964 435.90948,86.751887 435.49999,90.25 C 434.32939,100.24825 431.96071,107.31243 428.74999,110.9375 C 429.75274,109.74871 432.15624,105.36585 432.15624,104.71875 C 432.15611,104.49456 431.91239,104.64252 431.62499,105.0625 C 430.88308,106.14641 430.6012,106.27594 429.12499,106.28125 L 427.81249,106.28125 L 427.81249,109.15625 L 427.84374,111.875 C 426.00712,113.49729 423.92427,114.07294 421.65624,113.5 C 424.48666,113.63017 425.51537,113.31352 422.99999,112.96875 C 421.20474,112.7227 416.2845,112.72524 414.81249,112.96875 C 413.81659,113.13348 413.62557,113.34945 412.74999,115.125 C 412.21415,116.2114 411.86351,117.09375 411.96874,117.09375 C 412.00882,117.09375 412.17466,116.9686 412.34374,116.84375 C 412.13255,117.04878 411.92531,117.24703 411.71874,117.46875 C 410.46245,118.81706 408.94331,119.89874 407.28124,120.75 C 407.7416,120.41939 406.49547,120.48684 403.56249,120.96875 C 402.03356,121.21994 400.29486,121.43684 399.68749,121.4375 C 398.89063,121.43835 398.38396,121.66289 397.84374,122.25 L 397.18749,122.96875 C 391.56129,122.85259 386.00339,120.69851 382.74999,116.5625 C 382.47366,116.21135 382.2539,115.93592 381.99999,115.625 C 383.14104,116.99318 384.72676,118.5887 385.49999,119.15625 C 387.40638,120.55564 387.7022,120.46906 386.15624,118.96875 C 385.4562,118.28948 384.87499,117.52197 384.87499,117.28125 C 384.87488,117.04054 384.32585,116.40534 383.65624,115.875 C 382.98655,115.34467 382.15952,114.42455 381.78124,113.8125 C 381.18972,112.85561 381.13639,112.51097 381.40624,111.5 L 381.71874,110.34375 L 379.78124,110.53125 C 377.98656,110.69883 377.78739,110.63113 377.03124,109.875 C 376.05536,108.89923 375.87268,108.8958 375.15624,109.6875 C 374.85167,110.0239 374.11365,110.37713 373.49999,110.46875 C 372.41457,110.63078 367.69403,111.54705 364.74999,112.1875 C 362.98641,112.57112 361.6876,112.33759 360.56249,111.40625 C 360.09932,111.02293 359.41345,110.62724 359.03124,110.53125 C 358.45082,110.38551 358.34374,110.4874 358.34374,111.125 C 358.34363,112.1622 357.81232,113.04659 356.99999,113.40625 C 355.81679,113.93008 361.00074,113.45197 366.96874,112.46875 C 366.51577,112.55252 366.14585,112.62589 365.65624,112.71875 C 358.92646,113.99499 349.49311,114.5336 344.68749,113.9375 L 337.74999,113.09375 C 338.24627,113.13711 338.74266,113.17103 339.34374,113.25 C 341.04067,113.47294 342.47014,113.59234 342.53124,113.53125 C 342.98035,113.08204 341.75657,112.81879 338.53124,112.625 C 334.40678,112.37719 334.25877,112.43146 334.24999,114.1875 C 334.24279,115.60628 331.49387,127.23272 328.71874,137.65625 C 326.82667,144.76262 326.122,148.06467 325.62499,151.90625 C 325.26921,154.65557 324.96873,157.10924 324.96874,157.375 C 324.96865,157.73327 325.29848,157.875 326.21874,157.875 C 327.03024,157.875 327.28761,157.85252 327.31249,157.59375 C 327.37997,157.72991 327.4771,157.82086 327.56249,157.90625 C 330.51439,160.85841 326.38202,176.71103 321.12499,182.625 C 316.6662,187.64083 310.44986,188.21344 306.21874,184 C 307.58989,185.22345 309.41275,186.33726 309.65624,186.09375 C 309.8933,185.85669 308.43598,184.13388 306.59374,182.46875 C 304.55041,180.62185 303.78042,180.43526 302.99999,181.53125 C 302.64183,182.03424 302.32974,182.18998 301.40624,182.3125 C 299.03954,182.62645 298.2535,183.74979 298.46874,186.46875 C 298.53392,187.29206 298.32558,189.36035 297.93749,192.03125 C 297.38823,195.81139 296.39845,206.49866 296.46874,207.8125 C 296.48341,208.08676 296.86404,205.05745 297.31249,201.09375 C 297.40191,200.30342 297.44174,200.0832 297.53124,199.3125 C 295.58461,221.7491 288.9893,252.85739 271.31249,322.84375 C 268.39485,334.39438 265.07071,346.06341 263.90624,348.78125 C 262.74161,351.49892 259.8998,360.94827 257.62499,369.78125 C 255.34999,378.61405 252.056,388.10603 250.28124,390.84375 C 248.50658,393.58133 246.21385,399.70125 245.18749,404.4375 C 243.26137,413.32458 241.25108,418.06706 221.71874,460.0625 C 203.98543,498.18911 167.95373,549.13591 138.18749,578.1875 L 125.93749,590.125 L 130.43749,601.65625 C 132.91171,607.98825 142.33226,635.95471 151.37499,663.8125 C 160.41747,691.66998 172.89079,725.5983 179.06249,739.1875 C 190.57952,764.54516 196.75109,785.15768 196.90624,798.78125 C 196.9545,803.03099 198.70444,807.93787 200.81249,809.6875 C 203.76365,812.13652 204.30243,815.76382 203.15624,825.4375 C 201.72377,837.52777 201.95912,838.19113 209.53124,843 C 216.88924,847.67229 219.15668,853.21386 244.37499,928.25 C 272.95311,1013.2838 278.56304,1033.8141 279.87499,1058.4062 C 280.324,1066.8327 281.93106,1076.0287 283.43749,1078.8438 C 286.12205,1083.8601 286.27781,1083.8102 292.21874,1076.75 C 295.55261,1072.7879 298.28124,1068.4916 298.28124,1067.1875 C 298.28107,1065.8835 301.34203,1061.5918 305.06249,1057.6562 C 310.22967,1052.1925 311.8815,1047.8677 312.09374,1039.375 C 312.55189,1021.0447 316.04336,999.03909 319.62499,991.9375 C 321.47541,988.26745 323.03419,979.358 323.09374,972.15625 C 323.22625,956.13951 326.99862,945.18096 337.59374,929.78125 L 345.68749,918 L 341.96874,901.5 C 339.60751,890.97383 339.1019,883.48338 340.53124,880.8125 C 341.76324,878.50939 342.74999,874.13364 342.74999,871.09375 C 342.74982,868.05334 344.49323,863.63706 346.62499,861.28125 C 350.16097,857.3734 350.03722,856.10109 345.21874,846.65625 C 340.36328,837.13867 340.25597,835.66577 343.59374,828.5 C 345.59044,824.21238 348.53467,814.18309 350.15624,806.21875 C 351.77738,798.25409 357.42983,783.82663 362.71874,774.125 C 368.09939,764.25481 372.35596,753.01202 372.37499,748.625 C 372.39582,743.90047 374.8624,737.87175 378.59374,733.4375 C 381.99927,729.38953 384.19934,724.52892 383.46874,722.625 C 381.37534,717.1695 388.88981,701.91106 396.43749,696.28125 C 403.08267,691.3242 408.37378,682.13821 402.96874,682.0625 C 397.79727,681.98972 401.48628,682.71693 402.96874,673 C 403.84964,667.22426 410.93542,659.61198 412.28124,657.90625 C 415.23115,654.16641 398.80664,639.24236 395.37499,637 C 394.03666,636.1253 392.18307,630.68164 391.28124,624.90625 C 389.96218,616.45956 390.37029,614.40625 393.37499,614.40625 C 395.42926,614.40591 397.14399,612.44062 397.18749,610.0625 C 397.23055,607.68405 398.71549,603.86939 400.46874,601.5625 C 404.30319,596.5163 403.57007,583.28052 398.84374,571.96875 C 396.7874,567.0472 396.1678,561.71346 397.31249,558.78125 C 398.36907,556.07414 399.31087,548.08534 399.40624,541.03125 C 399.50169,533.97679 400.5239,527.63734 401.65624,526.9375 C 402.78842,526.23732 403.22366,522.32974 402.62499,518.25 C 401.92214,513.46211 403.38952,507.8439 406.74999,502.40625 C 409.61367,497.77244 411.93749,491.86884 411.93749,489.28125 C 411.93732,482.54522 426.13664,466.07563 430.49999,467.75 C 433.36516,468.84934 433.84622,467.01293 432.93749,458.375 C 432.31543,452.46544 430.7029,443.80672 429.34374,439.15625 C 427.63998,433.32787 427.67928,429.72529 429.49999,427.53125 C 431.31459,425.34431 431.42428,418.78108 429.84374,406.53125 C 427.79259,390.63797 428.19035,386.91408 433.31249,372.4375 C 438.54836,357.6382 438.9303,353.45542 437.62499,325.3125 C 436.78402,307.18219 437.24431,289.88514 438.74999,283.40625 C 440.28021,276.8203 440.42154,271.28734 439.09374,269.6875 C 436.66012,266.75536 438.56584,256.15624 441.53124,256.15625 C 444.07447,256.15608 442.5726,244.23523 439.56249,240.59375 C 438.75521,239.61718 438.19764,236.94354 437.99999,233.65625 L 438.68749,233 C 439.30178,232.38564 439.36697,232.01638 439.31249,229.59375 C 439.27908,228.10806 439.08448,226.47452 438.87499,225.96875 L 438.49999,225.0625 L 438.28124,225.8125 C 438.16431,226.23192 438.04816,228.17627 438.03124,230.125 L 437.99999,233.625 C 437.86913,231.42004 437.89746,228.94842 438.12499,226.5 C 438.33787,224.20909 438.53981,221.87229 438.71874,219.59375 C 438.77567,219.58035 438.8411,219.5113 438.96874,219.40625 C 439.21802,219.20098 439.75167,219.12111 440.12499,219.21875 C 440.95984,219.43703 440.96731,219.31027 440.18749,218.03125 C 439.37162,216.69311 439.37189,216.58591 440.65624,214.71875 C 441.32811,213.74189 441.67886,212.89699 441.56249,212.59375 C 441.45728,212.31968 441.27144,210.82917 441.12499,209.28125 C 440.89569,206.85795 440.64575,206.07092 439.43749,203.625 C 438.19137,201.10258 436.1948,198.18018 435.90624,198.46875 C 435.86738,198.5075 436.07315,199.1766 436.37499,200 C 435.68541,198.33409 434.91237,196.68811 434.12499,195.15625 C 434.15342,195.16961 434.1976,195.14614 434.21874,195.125 C 434.45466,194.88899 433.42368,190.25408 433.03124,189.78125 C 432.84077,189.55175 431.85128,188.91203 430.84374,188.375 C 428.42013,187.08323 427.83977,186.29698 427.81249,184.3125 C 427.80053,183.44358 427.6657,182.46473 427.53124,182.125 C 427.34271,181.64865 427.23208,181.84668 427.06249,183.0625 C 426.77585,185.117 427.29836,186.40093 429.18749,188.15625 C 423.74399,184.79188 428.79467,175.46172 437.68749,169 C 436.11441,170.3173 437.01101,170.12351 439.12499,168.6875 C 440.12459,168.00844 441.16314,167.4379 441.43749,167.4375 C 441.7118,167.43709 442.2824,167.18585 442.68749,166.875 C 443.89006,165.95217 447.28565,164.42453 449.43749,163.84375 C 453.05591,162.86712 454.36158,160.68292 453.15624,157.625 C 452.3549,155.59218 452.37161,154.4755 453.15624,152.9375 C 453.57531,152.11596 453.75,151.09892 453.74999,149.8125 C 453.74992,148.7131 453.96301,147.47984 454.24999,146.875 C 454.60546,146.12577 454.7078,145.43407 454.56249,144.375 C 454.1318,141.23665 454.01023,134.97441 454.37499,134.09375 C 454.651,133.42728 454.66035,132.67539 454.37499,130.90625 C 454.02147,128.7152 454.0282,128.51681 454.68749,127.34375 C 455.28673,126.2774 455.33221,125.98843 455.03124,125.125 C 454.83907,124.57396 454.68749,123.38006 454.68749,122.5 C 454.68742,121.52932 454.41207,120.2147 453.96874,119.125 L 453.21874,117.3125 L 453.24999,125.09375 C 453.18708,122.11762 453.09491,118.99719 452.96874,115.625 L 453.34374,111.53125 C 453.57188,108.89834 453.9717,105.42622 454.24999,103.8125 C 454.63425,101.58334 454.74434,99.502399 454.65624,95.09375 L 454.53124,89.28125 L 453.21874,88.03125 L 451.90624,86.78125 L 451.90624,88.59375 C 451.90911,89.583195 452.12626,94.916892 452.37499,100.4375 C 452.57876,104.9636 452.73704,109.14398 452.81249,111.59375 C 452.11655,95.28668 451.47677,79.956649 451.37499,77.5 C 451.35621,77.051519 451.23903,76.537471 451.09374,76 C 451.46771,76.837626 451.61112,76.598468 451.56249,75.3125 C 451.51681,74.108963 451.64836,73.694571 452.34374,72.96875 L 453.18749,72.09375 L 452.18749,71.25 C 451.64427,70.792994 450.35496,70.03519 449.31249,69.5625 C 448.15751,69.038854 447.19864,68.360696 446.84374,67.8125 C 446.5232,67.317586 445.64269,66.347484 444.90624,65.65625 C 443.60745,64.437302 443.58462,64.344577 443.62499,62.59375 C 443.6581,61.151238 443.52775,60.716917 443.06249,60.375 C 442.85867,60.2253 442.72148,60.136242 442.62499,60.15625 z M 461.31249,70.25 C 461.00566,70.267312 460.73448,70.348082 460.37499,70.53125 C 459.88012,70.783277 458.35739,71.276883 456.99999,71.59375 C 453.83589,72.33231 452.77995,73.369062 452.49999,76 C 452.39867,76.950677 452.22148,78.471997 452.09374,79.40625 C 451.87562,81.000125 451.88219,81.147702 452.56249,81.4375 C 453.14147,81.684165 453.32811,81.998189 453.40624,83.09375 C 453.4599,83.848064 453.33294,84.798976 453.12499,85.1875 C 452.78216,85.827745 452.8836,86.045712 454.15624,87.40625 L 455.53124,88.90625 L 455.78124,93.15625 C 456.01172,97.462458 455.82082,101.99883 455.31249,104.28125 C 454.95066,105.90527 454.25831,113.0904 454.24999,115.25 C 454.24538,116.40151 454.48776,117.61583 455.06249,119.03125 C 455.57444,120.29252 455.93749,121.70831 455.93749,122.59375 C 455.93732,123.39994 456.05523,124.5236 456.21874,125.09375 C 456.45697,125.92501 456.39229,126.35975 455.90624,127.3125 C 455.21861,128.66003 455.15263,129.67233 455.62499,131.875 C 455.88205,133.07448 455.85925,133.59884 455.53124,134.28125 C 455.07895,135.22189 455.04964,140.11621 455.46874,143.5 C 455.84023,146.50096 456.16627,144.72074 456.53124,137.4375 C 456.72419,133.58362 457.04172,130.1482 457.31249,129.15625 C 458.51073,124.7659 458.81988,121.41312 458.84374,112.9375 C 458.85963,107.24324 459.01133,104.1139 459.28124,103.0625 C 459.49843,102.21567 460.5199,99.910467 461.56249,97.9375 L 463.46874,94.34375 L 462.59374,89.9375 C 461.35476,83.653965 461.77887,81.077165 465.31249,74.09375 L 466.99999,70.78125 L 465.28124,70.78125 C 464.33428,70.781216 463.03537,70.625993 462.40624,70.4375 C 461.94889,70.300492 461.61915,70.232654 461.31249,70.25 z M 451.71874,82.1875 C 451.6516,82.187227 451.6471,82.865711 451.68749,83.71875 C 451.75562,85.159083 451.76257,85.240664 452.06249,84.8125 C 452.24009,84.558912 452.46034,83.999527 452.53124,83.5625 C 452.63173,82.943208 452.56426,82.69854 452.24999,82.46875 C 452.02823,82.30659 451.78584,82.187768 451.71874,82.1875 z M 348.84374,112.0625 C 348.64771,112.0961 348.45464,112.22833 348.15624,112.4375 C 347.71327,112.74794 346.85573,113.16839 346.21874,113.375 C 345.58165,113.58161 345.06249,113.80324 345.06249,113.875 C 345.06239,113.94676 346.56899,114 348.43749,114 C 350.3059,114 351.84375,113.93243 351.84374,113.84375 C 351.84364,113.75508 351.19488,113.28139 350.40624,112.78125 C 349.52052,112.21961 349.17029,112.00649 348.84374,112.0625 z M 418.24999,113.4375 C 418.30998,113.43032 418.40529,113.44279 418.46874,113.4375 C 417.89299,113.53933 417.33045,113.67973 416.74999,113.90625 C 417.28834,113.67481 417.73562,113.49891 418.24999,113.4375 z M 406.68749,121.03125 C 404.13619,122.2237 401.28126,122.84966 398.37499,122.9375 L 399.53124,122.84375 C 400.8667,122.72708 403.01518,122.29023 404.31249,121.875 C 405.39575,121.52823 406.17674,121.24312 406.68749,121.03125 z M 455.09374,147.21875 L 455.03124,149.375 C 454.9989,150.80725 454.76256,152.01677 454.34374,152.9375 C 453.5888,154.59695 453.53951,155.63064 454.09374,156.96875 L 454.49999,157.96875 L 454.90624,156.8125 C 455.49036,155.12516 455.65446,152.17983 455.34374,149.53125 L 455.09374,147.21875 z M 446.62499,164.125 C 446.45257,164.20492 446.30844,164.30333 446.12499,164.375 C 444.03546,165.19134 440.16604,167.24611 438.34374,168.5 C 440.87216,166.74326 443.66077,165.203 446.62499,164.125 z M 458.74999,186.25 L 458.56249,187.875 C 458.44857,188.77399 458.12993,190.56976 457.87499,191.84375 C 457.44898,193.97212 457.47383,194.29217 457.96874,195.9375 C 458.49345,197.68196 458.48482,197.80731 457.84374,200.125 C 457.48178,201.43328 457.0816,202.96798 456.96874,203.5625 C 456.43868,206.35473 453.82295,210.34257 451.24999,212.25 C 449.44613,213.5871 448.77492,213.88895 446.62499,214.3125 C 444.73117,214.68551 443.9098,214.71779 443.24999,214.46875 C 442.43224,214.16004 442.3245,214.23039 441.53124,215.375 L 440.68749,216.59375 L 441.37499,217.90625 C 441.97728,219.00886 442.06185,219.32354 441.74999,219.90625 C 441.4504,220.46582 441.18685,220.56399 440.46874,220.40625 C 439.60149,220.21571 439.5818,220.2447 439.74999,221.28125 C 439.85189,221.90949 439.79646,222.43721 439.59374,222.5625 C 439.12418,222.85258 439.16886,224.03019 439.68749,225.25 C 439.9246,225.80775 440.26465,227.22504 440.43749,228.375 C 440.67275,229.94098 440.92825,230.60525 441.46874,231.0625 C 441.92069,231.44487 442.42554,231.61803 442.81249,231.5 C 443.15214,231.3963 443.91231,231.23803 444.53124,231.15625 C 445.41767,231.03905 445.77971,230.78396 446.21874,229.96875 C 446.65243,229.16321 447.03073,228.9032 447.93749,228.75 C 448.99078,228.57196 449.11725,228.43031 449.28124,227.40625 C 449.62861,225.23708 449.74832,224.9246 450.49999,224.03125 C 450.9159,223.53681 452.06805,222.71756 453.06249,222.1875 C 454.05689,221.65737 455.07771,220.96136 455.34374,220.65625 C 456.07244,219.82028 457.40625,216.27403 457.93749,213.71875 C 458.19681,212.47101 458.6677,210.61294 458.99999,209.59375 C 459.33219,208.57448 459.90547,205.99831 460.24999,203.875 C 460.59442,201.75161 460.99127,199.46071 461.15624,198.78125 C 461.8686,195.84598 461.27705,191.53117 459.68749,188.1875 L 458.74999,186.25 z M 440.56249,231.75 C 440.45999,231.75472 440.40034,231.90846 440.31249,232.1875 C 440.21157,232.50787 440.01471,232.98337 439.87499,233.25 C 439.73519,233.5166 439.69712,234.09107 439.78124,234.53125 C 439.86538,234.9714 439.77082,235.59385 439.59374,235.90625 C 439.32793,236.3751 439.49353,236.68556 440.56249,237.78125 L 441.87499,239.125 L 442.18749,237.09375 C 442.51107,234.979 442.75766,234.54605 444.49999,233.15625 L 445.56249,232.3125 L 443.62499,232.5 C 442.0221,232.66151 441.59278,232.60789 441.09374,232.15625 C 440.80467,231.89465 440.66497,231.74526 440.56249,231.75 z"/></clipPath></defs>
+<path class="palestine-land" d="M 442.62499,60.15625 C 442.46403,60.189567 442.40844,60.514352 442.31249,61.3125 C 442.22076,62.074053 441.77925,63.201449 441.31249,63.875 C 440.85083,64.540948 440.46875,65.341814 440.46874,65.65625 C 440.46859,65.970652 439.92944,66.759894 439.24999,67.40625 C 438.07651,68.522374 437.99998,68.678281 437.99999,70.4375 C 437.99984,72.184171 437.95682,72.342919 436.93749,73.15625 L 435.84374,74.03125 L 435.84374,76.71875 C 435.84359,78.197043 436.02159,79.754846 436.21874,80.1875 C 436.41572,80.620124 436.64378,80.96875 436.74999,80.96875 C 436.82166,80.96872 437.01131,80.273168 437.21874,79.40625 C 436.52246,82.887964 435.90948,86.751887 435.49999,90.25 C 434.32939,100.24825 431.96071,107.31243 428.74999,110.9375 C 429.75274,109.74871 432.15624,105.36585 432.15624,104.71875 C 432.15611,104.49456 431.91239,104.64252 431.62499,105.0625 C 430.88308,106.14641 430.6012,106.27594 429.12499,106.28125 L 427.81249,106.28125 L 427.81249,109.15625 L 427.84374,111.875 C 426.00712,113.49729 423.92427,114.07294 421.65624,113.5 C 424.48666,113.63017 425.51537,113.31352 422.99999,112.96875 C 421.20474,112.7227 416.2845,112.72524 414.81249,112.96875 C 413.81659,113.13348 413.62557,113.34945 412.74999,115.125 C 412.21415,116.2114 411.86351,117.09375 411.96874,117.09375 C 412.00882,117.09375 412.17466,116.9686 412.34374,116.84375 C 412.13255,117.04878 411.92531,117.24703 411.71874,117.46875 C 410.46245,118.81706 408.94331,119.89874 407.28124,120.75 C 407.7416,120.41939 406.49547,120.48684 403.56249,120.96875 C 402.03356,121.21994 400.29486,121.43684 399.68749,121.4375 C 398.89063,121.43835 398.38396,121.66289 397.84374,122.25 L 397.18749,122.96875 C 391.56129,122.85259 386.00339,120.69851 382.74999,116.5625 C 382.47366,116.21135 382.2539,115.93592 381.99999,115.625 C 383.14104,116.99318 384.72676,118.5887 385.49999,119.15625 C 387.40638,120.55564 387.7022,120.46906 386.15624,118.96875 C 385.4562,118.28948 384.87499,117.52197 384.87499,117.28125 C 384.87488,117.04054 384.32585,116.40534 383.65624,115.875 C 382.98655,115.34467 382.15952,114.42455 381.78124,113.8125 C 381.18972,112.85561 381.13639,112.51097 381.40624,111.5 L 381.71874,110.34375 L 379.78124,110.53125 C 377.98656,110.69883 377.78739,110.63113 377.03124,109.875 C 376.05536,108.89923 375.87268,108.8958 375.15624,109.6875 C 374.85167,110.0239 374.11365,110.37713 373.49999,110.46875 C 372.41457,110.63078 367.69403,111.54705 364.74999,112.1875 C 362.98641,112.57112 361.6876,112.33759 360.56249,111.40625 C 360.09932,111.02293 359.41345,110.62724 359.03124,110.53125 C 358.45082,110.38551 358.34374,110.4874 358.34374,111.125 C 358.34363,112.1622 357.81232,113.04659 356.99999,113.40625 C 355.81679,113.93008 361.00074,113.45197 366.96874,112.46875 C 366.51577,112.55252 366.14585,112.62589 365.65624,112.71875 C 358.92646,113.99499 349.49311,114.5336 344.68749,113.9375 L 337.74999,113.09375 C 338.24627,113.13711 338.74266,113.17103 339.34374,113.25 C 341.04067,113.47294 342.47014,113.59234 342.53124,113.53125 C 342.98035,113.08204 341.75657,112.81879 338.53124,112.625 C 334.40678,112.37719 334.25877,112.43146 334.24999,114.1875 C 334.24279,115.60628 331.49387,127.23272 328.71874,137.65625 C 326.82667,144.76262 326.122,148.06467 325.62499,151.90625 C 325.26921,154.65557 324.96873,157.10924 324.96874,157.375 C 324.96865,157.73327 325.29848,157.875 326.21874,157.875 C 327.03024,157.875 327.28761,157.85252 327.31249,157.59375 C 327.37997,157.72991 327.4771,157.82086 327.56249,157.90625 C 330.51439,160.85841 326.38202,176.71103 321.12499,182.625 C 316.6662,187.64083 310.44986,188.21344 306.21874,184 C 307.58989,185.22345 309.41275,186.33726 309.65624,186.09375 C 309.8933,185.85669 308.43598,184.13388 306.59374,182.46875 C 304.55041,180.62185 303.78042,180.43526 302.99999,181.53125 C 302.64183,182.03424 302.32974,182.18998 301.40624,182.3125 C 299.03954,182.62645 298.2535,183.74979 298.46874,186.46875 C 298.53392,187.29206 298.32558,189.36035 297.93749,192.03125 C 297.38823,195.81139 296.39845,206.49866 296.46874,207.8125 C 296.48341,208.08676 296.86404,205.05745 297.31249,201.09375 C 297.40191,200.30342 297.44174,200.0832 297.53124,199.3125 C 295.58461,221.7491 288.9893,252.85739 271.31249,322.84375 C 268.39485,334.39438 265.07071,346.06341 263.90624,348.78125 C 262.74161,351.49892 259.8998,360.94827 257.62499,369.78125 C 255.34999,378.61405 252.056,388.10603 250.28124,390.84375 C 248.50658,393.58133 246.21385,399.70125 245.18749,404.4375 C 243.26137,413.32458 241.25108,418.06706 221.71874,460.0625 C 203.98543,498.18911 167.95373,549.13591 138.18749,578.1875 L 125.93749,590.125 L 130.43749,601.65625 C 132.91171,607.98825 142.33226,635.95471 151.37499,663.8125 C 160.41747,691.66998 172.89079,725.5983 179.06249,739.1875 C 190.57952,764.54516 196.75109,785.15768 196.90624,798.78125 C 196.9545,803.03099 198.70444,807.93787 200.81249,809.6875 C 203.76365,812.13652 204.30243,815.76382 203.15624,825.4375 C 201.72377,837.52777 201.95912,838.19113 209.53124,843 C 216.88924,847.67229 219.15668,853.21386 244.37499,928.25 C 272.95311,1013.2838 278.56304,1033.8141 279.87499,1058.4062 C 280.324,1066.8327 281.93106,1076.0287 283.43749,1078.8438 C 286.12205,1083.8601 286.27781,1083.8102 292.21874,1076.75 C 295.55261,1072.7879 298.28124,1068.4916 298.28124,1067.1875 C 298.28107,1065.8835 301.34203,1061.5918 305.06249,1057.6562 C 310.22967,1052.1925 311.8815,1047.8677 312.09374,1039.375 C 312.55189,1021.0447 316.04336,999.03909 319.62499,991.9375 C 321.47541,988.26745 323.03419,979.358 323.09374,972.15625 C 323.22625,956.13951 326.99862,945.18096 337.59374,929.78125 L 345.68749,918 L 341.96874,901.5 C 339.60751,890.97383 339.1019,883.48338 340.53124,880.8125 C 341.76324,878.50939 342.74999,874.13364 342.74999,871.09375 C 342.74982,868.05334 344.49323,863.63706 346.62499,861.28125 C 350.16097,857.3734 350.03722,856.10109 345.21874,846.65625 C 340.36328,837.13867 340.25597,835.66577 343.59374,828.5 C 345.59044,824.21238 348.53467,814.18309 350.15624,806.21875 C 351.77738,798.25409 357.42983,783.82663 362.71874,774.125 C 368.09939,764.25481 372.35596,753.01202 372.37499,748.625 C 372.39582,743.90047 374.8624,737.87175 378.59374,733.4375 C 381.99927,729.38953 384.19934,724.52892 383.46874,722.625 C 381.37534,717.1695 388.88981,701.91106 396.43749,696.28125 C 403.08267,691.3242 408.37378,682.13821 402.96874,682.0625 C 397.79727,681.98972 401.48628,682.71693 402.96874,673 C 403.84964,667.22426 410.93542,659.61198 412.28124,657.90625 C 415.23115,654.16641 398.80664,639.24236 395.37499,637 C 394.03666,636.1253 392.18307,630.68164 391.28124,624.90625 C 389.96218,616.45956 390.37029,614.40625 393.37499,614.40625 C 395.42926,614.40591 397.14399,612.44062 397.18749,610.0625 C 397.23055,607.68405 398.71549,603.86939 400.46874,601.5625 C 404.30319,596.5163 403.57007,583.28052 398.84374,571.96875 C 396.7874,567.0472 396.1678,561.71346 397.31249,558.78125 C 398.36907,556.07414 399.31087,548.08534 399.40624,541.03125 C 399.50169,533.97679 400.5239,527.63734 401.65624,526.9375 C 402.78842,526.23732 403.22366,522.32974 402.62499,518.25 C 401.92214,513.46211 403.38952,507.8439 406.74999,502.40625 C 409.61367,497.77244 411.93749,491.86884 411.93749,489.28125 C 411.93732,482.54522 426.13664,466.07563 430.49999,467.75 C 433.36516,468.84934 433.84622,467.01293 432.93749,458.375 C 432.31543,452.46544 430.7029,443.80672 429.34374,439.15625 C 427.63998,433.32787 427.67928,429.72529 429.49999,427.53125 C 431.31459,425.34431 431.42428,418.78108 429.84374,406.53125 C 427.79259,390.63797 428.19035,386.91408 433.31249,372.4375 C 438.54836,357.6382 438.9303,353.45542 437.62499,325.3125 C 436.78402,307.18219 437.24431,289.88514 438.74999,283.40625 C 440.28021,276.8203 440.42154,271.28734 439.09374,269.6875 C 436.66012,266.75536 438.56584,256.15624 441.53124,256.15625 C 444.07447,256.15608 442.5726,244.23523 439.56249,240.59375 C 438.75521,239.61718 438.19764,236.94354 437.99999,233.65625 L 438.68749,233 C 439.30178,232.38564 439.36697,232.01638 439.31249,229.59375 C 439.27908,228.10806 439.08448,226.47452 438.87499,225.96875 L 438.49999,225.0625 L 438.28124,225.8125 C 438.16431,226.23192 438.04816,228.17627 438.03124,230.125 L 437.99999,233.625 C 437.86913,231.42004 437.89746,228.94842 438.12499,226.5 C 438.33787,224.20909 438.53981,221.87229 438.71874,219.59375 C 438.77567,219.58035 438.8411,219.5113 438.96874,219.40625 C 439.21802,219.20098 439.75167,219.12111 440.12499,219.21875 C 440.95984,219.43703 440.96731,219.31027 440.18749,218.03125 C 439.37162,216.69311 439.37189,216.58591 440.65624,214.71875 C 441.32811,213.74189 441.67886,212.89699 441.56249,212.59375 C 441.45728,212.31968 441.27144,210.82917 441.12499,209.28125 C 440.89569,206.85795 440.64575,206.07092 439.43749,203.625 C 438.19137,201.10258 436.1948,198.18018 435.90624,198.46875 C 435.86738,198.5075 436.07315,199.1766 436.37499,200 C 435.68541,198.33409 434.91237,196.68811 434.12499,195.15625 C 434.15342,195.16961 434.1976,195.14614 434.21874,195.125 C 434.45466,194.88899 433.42368,190.25408 433.03124,189.78125 C 432.84077,189.55175 431.85128,188.91203 430.84374,188.375 C 428.42013,187.08323 427.83977,186.29698 427.81249,184.3125 C 427.80053,183.44358 427.6657,182.46473 427.53124,182.125 C 427.34271,181.64865 427.23208,181.84668 427.06249,183.0625 C 426.77585,185.117 427.29836,186.40093 429.18749,188.15625 C 423.74399,184.79188 428.79467,175.46172 437.68749,169 C 436.11441,170.3173 437.01101,170.12351 439.12499,168.6875 C 440.12459,168.00844 441.16314,167.4379 441.43749,167.4375 C 441.7118,167.43709 442.2824,167.18585 442.68749,166.875 C 443.89006,165.95217 447.28565,164.42453 449.43749,163.84375 C 453.05591,162.86712 454.36158,160.68292 453.15624,157.625 C 452.3549,155.59218 452.37161,154.4755 453.15624,152.9375 C 453.57531,152.11596 453.75,151.09892 453.74999,149.8125 C 453.74992,148.7131 453.96301,147.47984 454.24999,146.875 C 454.60546,146.12577 454.7078,145.43407 454.56249,144.375 C 454.1318,141.23665 454.01023,134.97441 454.37499,134.09375 C 454.651,133.42728 454.66035,132.67539 454.37499,130.90625 C 454.02147,128.7152 454.0282,128.51681 454.68749,127.34375 C 455.28673,126.2774 455.33221,125.98843 455.03124,125.125 C 454.83907,124.57396 454.68749,123.38006 454.68749,122.5 C 454.68742,121.52932 454.41207,120.2147 453.96874,119.125 L 453.21874,117.3125 L 453.24999,125.09375 C 453.18708,122.11762 453.09491,118.99719 452.96874,115.625 L 453.34374,111.53125 C 453.57188,108.89834 453.9717,105.42622 454.24999,103.8125 C 454.63425,101.58334 454.74434,99.502399 454.65624,95.09375 L 454.53124,89.28125 L 453.21874,88.03125 L 451.90624,86.78125 L 451.90624,88.59375 C 451.90911,89.583195 452.12626,94.916892 452.37499,100.4375 C 452.57876,104.9636 452.73704,109.14398 452.81249,111.59375 C 452.11655,95.28668 451.47677,79.956649 451.37499,77.5 C 451.35621,77.051519 451.23903,76.537471 451.09374,76 C 451.46771,76.837626 451.61112,76.598468 451.56249,75.3125 C 451.51681,74.108963 451.64836,73.694571 452.34374,72.96875 L 453.18749,72.09375 L 452.18749,71.25 C 451.64427,70.792994 450.35496,70.03519 449.31249,69.5625 C 448.15751,69.038854 447.19864,68.360696 446.84374,67.8125 C 446.5232,67.317586 445.64269,66.347484 444.90624,65.65625 C 443.60745,64.437302 443.58462,64.344577 443.62499,62.59375 C 443.6581,61.151238 443.52775,60.716917 443.06249,60.375 C 442.85867,60.2253 442.72148,60.136242 442.62499,60.15625 z M 461.31249,70.25 C 461.00566,70.267312 460.73448,70.348082 460.37499,70.53125 C 459.88012,70.783277 458.35739,71.276883 456.99999,71.59375 C 453.83589,72.33231 452.77995,73.369062 452.49999,76 C 452.39867,76.950677 452.22148,78.471997 452.09374,79.40625 C 451.87562,81.000125 451.88219,81.147702 452.56249,81.4375 C 453.14147,81.684165 453.32811,81.998189 453.40624,83.09375 C 453.4599,83.848064 453.33294,84.798976 453.12499,85.1875 C 452.78216,85.827745 452.8836,86.045712 454.15624,87.40625 L 455.53124,88.90625 L 455.78124,93.15625 C 456.01172,97.462458 455.82082,101.99883 455.31249,104.28125 C 454.95066,105.90527 454.25831,113.0904 454.24999,115.25 C 454.24538,116.40151 454.48776,117.61583 455.06249,119.03125 C 455.57444,120.29252 455.93749,121.70831 455.93749,122.59375 C 455.93732,123.39994 456.05523,124.5236 456.21874,125.09375 C 456.45697,125.92501 456.39229,126.35975 455.90624,127.3125 C 455.21861,128.66003 455.15263,129.67233 455.62499,131.875 C 455.88205,133.07448 455.85925,133.59884 455.53124,134.28125 C 455.07895,135.22189 455.04964,140.11621 455.46874,143.5 C 455.84023,146.50096 456.16627,144.72074 456.53124,137.4375 C 456.72419,133.58362 457.04172,130.1482 457.31249,129.15625 C 458.51073,124.7659 458.81988,121.41312 458.84374,112.9375 C 458.85963,107.24324 459.01133,104.1139 459.28124,103.0625 C 459.49843,102.21567 460.5199,99.910467 461.56249,97.9375 L 463.46874,94.34375 L 462.59374,89.9375 C 461.35476,83.653965 461.77887,81.077165 465.31249,74.09375 L 466.99999,70.78125 L 465.28124,70.78125 C 464.33428,70.781216 463.03537,70.625993 462.40624,70.4375 C 461.94889,70.300492 461.61915,70.232654 461.31249,70.25 z M 451.71874,82.1875 C 451.6516,82.187227 451.6471,82.865711 451.68749,83.71875 C 451.75562,85.159083 451.76257,85.240664 452.06249,84.8125 C 452.24009,84.558912 452.46034,83.999527 452.53124,83.5625 C 452.63173,82.943208 452.56426,82.69854 452.24999,82.46875 C 452.02823,82.30659 451.78584,82.187768 451.71874,82.1875 z M 348.84374,112.0625 C 348.64771,112.0961 348.45464,112.22833 348.15624,112.4375 C 347.71327,112.74794 346.85573,113.16839 346.21874,113.375 C 345.58165,113.58161 345.06249,113.80324 345.06249,113.875 C 345.06239,113.94676 346.56899,114 348.43749,114 C 350.3059,114 351.84375,113.93243 351.84374,113.84375 C 351.84364,113.75508 351.19488,113.28139 350.40624,112.78125 C 349.52052,112.21961 349.17029,112.00649 348.84374,112.0625 z M 418.24999,113.4375 C 418.30998,113.43032 418.40529,113.44279 418.46874,113.4375 C 417.89299,113.53933 417.33045,113.67973 416.74999,113.90625 C 417.28834,113.67481 417.73562,113.49891 418.24999,113.4375 z M 406.68749,121.03125 C 404.13619,122.2237 401.28126,122.84966 398.37499,122.9375 L 399.53124,122.84375 C 400.8667,122.72708 403.01518,122.29023 404.31249,121.875 C 405.39575,121.52823 406.17674,121.24312 406.68749,121.03125 z M 455.09374,147.21875 L 455.03124,149.375 C 454.9989,150.80725 454.76256,152.01677 454.34374,152.9375 C 453.5888,154.59695 453.53951,155.63064 454.09374,156.96875 L 454.49999,157.96875 L 454.90624,156.8125 C 455.49036,155.12516 455.65446,152.17983 455.34374,149.53125 L 455.09374,147.21875 z M 446.62499,164.125 C 446.45257,164.20492 446.30844,164.30333 446.12499,164.375 C 444.03546,165.19134 440.16604,167.24611 438.34374,168.5 C 440.87216,166.74326 443.66077,165.203 446.62499,164.125 z M 458.74999,186.25 L 458.56249,187.875 C 458.44857,188.77399 458.12993,190.56976 457.87499,191.84375 C 457.44898,193.97212 457.47383,194.29217 457.96874,195.9375 C 458.49345,197.68196 458.48482,197.80731 457.84374,200.125 C 457.48178,201.43328 457.0816,202.96798 456.96874,203.5625 C 456.43868,206.35473 453.82295,210.34257 451.24999,212.25 C 449.44613,213.5871 448.77492,213.88895 446.62499,214.3125 C 444.73117,214.68551 443.9098,214.71779 443.24999,214.46875 C 442.43224,214.16004 442.3245,214.23039 441.53124,215.375 L 440.68749,216.59375 L 441.37499,217.90625 C 441.97728,219.00886 442.06185,219.32354 441.74999,219.90625 C 441.4504,220.46582 441.18685,220.56399 440.46874,220.40625 C 439.60149,220.21571 439.5818,220.2447 439.74999,221.28125 C 439.85189,221.90949 439.79646,222.43721 439.59374,222.5625 C 439.12418,222.85258 439.16886,224.03019 439.68749,225.25 C 439.9246,225.80775 440.26465,227.22504 440.43749,228.375 C 440.67275,229.94098 440.92825,230.60525 441.46874,231.0625 C 441.92069,231.44487 442.42554,231.61803 442.81249,231.5 C 443.15214,231.3963 443.91231,231.23803 444.53124,231.15625 C 445.41767,231.03905 445.77971,230.78396 446.21874,229.96875 C 446.65243,229.16321 447.03073,228.9032 447.93749,228.75 C 448.99078,228.57196 449.11725,228.43031 449.28124,227.40625 C 449.62861,225.23708 449.74832,224.9246 450.49999,224.03125 C 450.9159,223.53681 452.06805,222.71756 453.06249,222.1875 C 454.05689,221.65737 455.07771,220.96136 455.34374,220.65625 C 456.07244,219.82028 457.40625,216.27403 457.93749,213.71875 C 458.19681,212.47101 458.6677,210.61294 458.99999,209.59375 C 459.33219,208.57448 459.90547,205.99831 460.24999,203.875 C 460.59442,201.75161 460.99127,199.46071 461.15624,198.78125 C 461.8686,195.84598 461.27705,191.53117 459.68749,188.1875 L 458.74999,186.25 z M 440.56249,231.75 C 440.45999,231.75472 440.40034,231.90846 440.31249,232.1875 C 440.21157,232.50787 440.01471,232.98337 439.87499,233.25 C 439.73519,233.5166 439.69712,234.09107 439.78124,234.53125 C 439.86538,234.9714 439.77082,235.59385 439.59374,235.90625 C 439.32793,236.3751 439.49353,236.68556 440.56249,237.78125 L 441.87499,239.125 L 442.18749,237.09375 C 442.51107,234.979 442.75766,234.54605 444.49999,233.15625 L 445.56249,232.3125 L 443.62499,232.5 C 442.0221,232.66151 441.59278,232.60789 441.09374,232.15625 C 440.80467,231.89465 440.66497,231.74526 440.56249,231.75 z"/>
+<g clip-path="url(#historic-palestine-outline)">
+<path d="M 80,0 H 520 V 140 H 80 Z" class="province-path" id="prov-1" onclick="selectProvince(1)" aria-label="GALILEE district" role="button" tabindex="0" aria-pressed="false" aria-keyshortcuts="Enter Space"/>
+<path d="M 80,140 H 520 V 210 H 80 Z" class="province-path" id="prov-2" onclick="selectProvince(2)" aria-label="ACRE district" role="button" tabindex="0" aria-pressed="false" aria-keyshortcuts="Enter Space"/>
+<path d="M 80,210 H 520 V 270 H 80 Z" class="province-path" id="prov-4" onclick="selectProvince(4)" aria-label="HAIFA district" role="button" tabindex="0" aria-pressed="false" aria-keyshortcuts="Enter Space"/>
+<path d="M 80,270 H 520 V 375 H 80 Z" class="province-path" id="prov-6" onclick="selectProvince(6)" aria-label="NABLUS district" role="button" tabindex="0" aria-pressed="false" aria-keyshortcuts="Enter Space"/>
+<path d="M 80,375 H 520 V 430 H 80 Z" class="province-path" id="prov-7" onclick="selectProvince(7)" aria-label="JAFFA district" role="button" tabindex="0" aria-pressed="false" aria-keyshortcuts="Enter Space"/>
+<path d="M 250,430 H 520 V 515 H 250 Z" class="province-path" id="prov-3" onclick="selectProvince(3)" aria-label="JERUSALEM district" role="button" tabindex="0" aria-pressed="false" aria-keyshortcuts="Enter Space"/>
+<path d="M 230,515 H 520 V 650 H 230 Z" class="province-path" id="prov-8" onclick="selectProvince(8)" aria-label="HEBRON district" role="button" tabindex="0" aria-pressed="false" aria-keyshortcuts="Enter Space"/>
+<path d="M 80,430 H 250 V 515 H 230 V 650 H 80 Z" class="province-path" id="prov-5" onclick="selectProvince(5)" aria-label="GAZA district" role="button" tabindex="0" aria-pressed="false" aria-keyshortcuts="Enter Space"/>
+<path d="M 80 140 H 520" class="province-divider"/>
+<path d="M 80 210 H 520" class="province-divider"/>
+<path d="M 80 270 H 520" class="province-divider"/>
+<path d="M 80 375 H 520" class="province-divider"/>
+<path d="M 80 430 H 520" class="province-divider"/>
+<path d="M 250 430 V 515" class="province-divider"/>
+<path d="M 230 515 H 520" class="province-divider"/>
+<path d="M 230 515 V 650" class="province-divider"/>
+
+</g><path class="palestine-coast" d="M 442.62499,60.15625 C 442.46403,60.189567 442.40844,60.514352 442.31249,61.3125 C 442.22076,62.074053 441.77925,63.201449 441.31249,63.875 C 440.85083,64.540948 440.46875,65.341814 440.46874,65.65625 C 440.46859,65.970652 439.92944,66.759894 439.24999,67.40625 C 438.07651,68.522374 437.99998,68.678281 437.99999,70.4375 C 437.99984,72.184171 437.95682,72.342919 436.93749,73.15625 L 435.84374,74.03125 L 435.84374,76.71875 C 435.84359,78.197043 436.02159,79.754846 436.21874,80.1875 C 436.41572,80.620124 436.64378,80.96875 436.74999,80.96875 C 436.82166,80.96872 437.01131,80.273168 437.21874,79.40625 C 436.52246,82.887964 435.90948,86.751887 435.49999,90.25 C 434.32939,100.24825 431.96071,107.31243 428.74999,110.9375 C 429.75274,109.74871 432.15624,105.36585 432.15624,104.71875 C 432.15611,104.49456 431.91239,104.64252 431.62499,105.0625 C 430.88308,106.14641 430.6012,106.27594 429.12499,106.28125 L 427.81249,106.28125 L 427.81249,109.15625 L 427.84374,111.875 C 426.00712,113.49729 423.92427,114.07294 421.65624,113.5 C 424.48666,113.63017 425.51537,113.31352 422.99999,112.96875 C 421.20474,112.7227 416.2845,112.72524 414.81249,112.96875 C 413.81659,113.13348 413.62557,113.34945 412.74999,115.125 C 412.21415,116.2114 411.86351,117.09375 411.96874,117.09375 C 412.00882,117.09375 412.17466,116.9686 412.34374,116.84375 C 412.13255,117.04878 411.92531,117.24703 411.71874,117.46875 C 410.46245,118.81706 408.94331,119.89874 407.28124,120.75 C 407.7416,120.41939 406.49547,120.48684 403.56249,120.96875 C 402.03356,121.21994 400.29486,121.43684 399.68749,121.4375 C 398.89063,121.43835 398.38396,121.66289 397.84374,122.25 L 397.18749,122.96875 C 391.56129,122.85259 386.00339,120.69851 382.74999,116.5625 C 382.47366,116.21135 382.2539,115.93592 381.99999,115.625 C 383.14104,116.99318 384.72676,118.5887 385.49999,119.15625 C 387.40638,120.55564 387.7022,120.46906 386.15624,118.96875 C 385.4562,118.28948 384.87499,117.52197 384.87499,117.28125 C 384.87488,117.04054 384.32585,116.40534 383.65624,115.875 C 382.98655,115.34467 382.15952,114.42455 381.78124,113.8125 C 381.18972,112.85561 381.13639,112.51097 381.40624,111.5 L 381.71874,110.34375 L 379.78124,110.53125 C 377.98656,110.69883 377.78739,110.63113 377.03124,109.875 C 376.05536,108.89923 375.87268,108.8958 375.15624,109.6875 C 374.85167,110.0239 374.11365,110.37713 373.49999,110.46875 C 372.41457,110.63078 367.69403,111.54705 364.74999,112.1875 C 362.98641,112.57112 361.6876,112.33759 360.56249,111.40625 C 360.09932,111.02293 359.41345,110.62724 359.03124,110.53125 C 358.45082,110.38551 358.34374,110.4874 358.34374,111.125 C 358.34363,112.1622 357.81232,113.04659 356.99999,113.40625 C 355.81679,113.93008 361.00074,113.45197 366.96874,112.46875 C 366.51577,112.55252 366.14585,112.62589 365.65624,112.71875 C 358.92646,113.99499 349.49311,114.5336 344.68749,113.9375 L 337.74999,113.09375 C 338.24627,113.13711 338.74266,113.17103 339.34374,113.25 C 341.04067,113.47294 342.47014,113.59234 342.53124,113.53125 C 342.98035,113.08204 341.75657,112.81879 338.53124,112.625 C 334.40678,112.37719 334.25877,112.43146 334.24999,114.1875 C 334.24279,115.60628 331.49387,127.23272 328.71874,137.65625 C 326.82667,144.76262 326.122,148.06467 325.62499,151.90625 C 325.26921,154.65557 324.96873,157.10924 324.96874,157.375 C 324.96865,157.73327 325.29848,157.875 326.21874,157.875 C 327.03024,157.875 327.28761,157.85252 327.31249,157.59375 C 327.37997,157.72991 327.4771,157.82086 327.56249,157.90625 C 330.51439,160.85841 326.38202,176.71103 321.12499,182.625 C 316.6662,187.64083 310.44986,188.21344 306.21874,184 C 307.58989,185.22345 309.41275,186.33726 309.65624,186.09375 C 309.8933,185.85669 308.43598,184.13388 306.59374,182.46875 C 304.55041,180.62185 303.78042,180.43526 302.99999,181.53125 C 302.64183,182.03424 302.32974,182.18998 301.40624,182.3125 C 299.03954,182.62645 298.2535,183.74979 298.46874,186.46875 C 298.53392,187.29206 298.32558,189.36035 297.93749,192.03125 C 297.38823,195.81139 296.39845,206.49866 296.46874,207.8125 C 296.48341,208.08676 296.86404,205.05745 297.31249,201.09375 C 297.40191,200.30342 297.44174,200.0832 297.53124,199.3125 C 295.58461,221.7491 288.9893,252.85739 271.31249,322.84375 C 268.39485,334.39438 265.07071,346.06341 263.90624,348.78125 C 262.74161,351.49892 259.8998,360.94827 257.62499,369.78125 C 255.34999,378.61405 252.056,388.10603 250.28124,390.84375 C 248.50658,393.58133 246.21385,399.70125 245.18749,404.4375 C 243.26137,413.32458 241.25108,418.06706 221.71874,460.0625 C 203.98543,498.18911 167.95373,549.13591 138.18749,578.1875 L 125.93749,590.125 L 130.43749,601.65625 C 132.91171,607.98825 142.33226,635.95471 151.37499,663.8125 C 160.41747,691.66998 172.89079,725.5983 179.06249,739.1875 C 190.57952,764.54516 196.75109,785.15768 196.90624,798.78125 C 196.9545,803.03099 198.70444,807.93787 200.81249,809.6875 C 203.76365,812.13652 204.30243,815.76382 203.15624,825.4375 C 201.72377,837.52777 201.95912,838.19113 209.53124,843 C 216.88924,847.67229 219.15668,853.21386 244.37499,928.25 C 272.95311,1013.2838 278.56304,1033.8141 279.87499,1058.4062 C 280.324,1066.8327 281.93106,1076.0287 283.43749,1078.8438 C 286.12205,1083.8601 286.27781,1083.8102 292.21874,1076.75 C 295.55261,1072.7879 298.28124,1068.4916 298.28124,1067.1875 C 298.28107,1065.8835 301.34203,1061.5918 305.06249,1057.6562 C 310.22967,1052.1925 311.8815,1047.8677 312.09374,1039.375 C 312.55189,1021.0447 316.04336,999.03909 319.62499,991.9375 C 321.47541,988.26745 323.03419,979.358 323.09374,972.15625 C 323.22625,956.13951 326.99862,945.18096 337.59374,929.78125 L 345.68749,918 L 341.96874,901.5 C 339.60751,890.97383 339.1019,883.48338 340.53124,880.8125 C 341.76324,878.50939 342.74999,874.13364 342.74999,871.09375 C 342.74982,868.05334 344.49323,863.63706 346.62499,861.28125 C 350.16097,857.3734 350.03722,856.10109 345.21874,846.65625 C 340.36328,837.13867 340.25597,835.66577 343.59374,828.5 C 345.59044,824.21238 348.53467,814.18309 350.15624,806.21875 C 351.77738,798.25409 357.42983,783.82663 362.71874,774.125 C 368.09939,764.25481 372.35596,753.01202 372.37499,748.625 C 372.39582,743.90047 374.8624,737.87175 378.59374,733.4375 C 381.99927,729.38953 384.19934,724.52892 383.46874,722.625 C 381.37534,717.1695 388.88981,701.91106 396.43749,696.28125 C 403.08267,691.3242 408.37378,682.13821 402.96874,682.0625 C 397.79727,681.98972 401.48628,682.71693 402.96874,673 C 403.84964,667.22426 410.93542,659.61198 412.28124,657.90625 C 415.23115,654.16641 398.80664,639.24236 395.37499,637 C 394.03666,636.1253 392.18307,630.68164 391.28124,624.90625 C 389.96218,616.45956 390.37029,614.40625 393.37499,614.40625 C 395.42926,614.40591 397.14399,612.44062 397.18749,610.0625 C 397.23055,607.68405 398.71549,603.86939 400.46874,601.5625 C 404.30319,596.5163 403.57007,583.28052 398.84374,571.96875 C 396.7874,567.0472 396.1678,561.71346 397.31249,558.78125 C 398.36907,556.07414 399.31087,548.08534 399.40624,541.03125 C 399.50169,533.97679 400.5239,527.63734 401.65624,526.9375 C 402.78842,526.23732 403.22366,522.32974 402.62499,518.25 C 401.92214,513.46211 403.38952,507.8439 406.74999,502.40625 C 409.61367,497.77244 411.93749,491.86884 411.93749,489.28125 C 411.93732,482.54522 426.13664,466.07563 430.49999,467.75 C 433.36516,468.84934 433.84622,467.01293 432.93749,458.375 C 432.31543,452.46544 430.7029,443.80672 429.34374,439.15625 C 427.63998,433.32787 427.67928,429.72529 429.49999,427.53125 C 431.31459,425.34431 431.42428,418.78108 429.84374,406.53125 C 427.79259,390.63797 428.19035,386.91408 433.31249,372.4375 C 438.54836,357.6382 438.9303,353.45542 437.62499,325.3125 C 436.78402,307.18219 437.24431,289.88514 438.74999,283.40625 C 440.28021,276.8203 440.42154,271.28734 439.09374,269.6875 C 436.66012,266.75536 438.56584,256.15624 441.53124,256.15625 C 444.07447,256.15608 442.5726,244.23523 439.56249,240.59375 C 438.75521,239.61718 438.19764,236.94354 437.99999,233.65625 L 438.68749,233 C 439.30178,232.38564 439.36697,232.01638 439.31249,229.59375 C 439.27908,228.10806 439.08448,226.47452 438.87499,225.96875 L 438.49999,225.0625 L 438.28124,225.8125 C 438.16431,226.23192 438.04816,228.17627 438.03124,230.125 L 437.99999,233.625 C 437.86913,231.42004 437.89746,228.94842 438.12499,226.5 C 438.33787,224.20909 438.53981,221.87229 438.71874,219.59375 C 438.77567,219.58035 438.8411,219.5113 438.96874,219.40625 C 439.21802,219.20098 439.75167,219.12111 440.12499,219.21875 C 440.95984,219.43703 440.96731,219.31027 440.18749,218.03125 C 439.37162,216.69311 439.37189,216.58591 440.65624,214.71875 C 441.32811,213.74189 441.67886,212.89699 441.56249,212.59375 C 441.45728,212.31968 441.27144,210.82917 441.12499,209.28125 C 440.89569,206.85795 440.64575,206.07092 439.43749,203.625 C 438.19137,201.10258 436.1948,198.18018 435.90624,198.46875 C 435.86738,198.5075 436.07315,199.1766 436.37499,200 C 435.68541,198.33409 434.91237,196.68811 434.12499,195.15625 C 434.15342,195.16961 434.1976,195.14614 434.21874,195.125 C 434.45466,194.88899 433.42368,190.25408 433.03124,189.78125 C 432.84077,189.55175 431.85128,188.91203 430.84374,188.375 C 428.42013,187.08323 427.83977,186.29698 427.81249,184.3125 C 427.80053,183.44358 427.6657,182.46473 427.53124,182.125 C 427.34271,181.64865 427.23208,181.84668 427.06249,183.0625 C 426.77585,185.117 427.29836,186.40093 429.18749,188.15625 C 423.74399,184.79188 428.79467,175.46172 437.68749,169 C 436.11441,170.3173 437.01101,170.12351 439.12499,168.6875 C 440.12459,168.00844 441.16314,167.4379 441.43749,167.4375 C 441.7118,167.43709 442.2824,167.18585 442.68749,166.875 C 443.89006,165.95217 447.28565,164.42453 449.43749,163.84375 C 453.05591,162.86712 454.36158,160.68292 453.15624,157.625 C 452.3549,155.59218 452.37161,154.4755 453.15624,152.9375 C 453.57531,152.11596 453.75,151.09892 453.74999,149.8125 C 453.74992,148.7131 453.96301,147.47984 454.24999,146.875 C 454.60546,146.12577 454.7078,145.43407 454.56249,144.375 C 454.1318,141.23665 454.01023,134.97441 454.37499,134.09375 C 454.651,133.42728 454.66035,132.67539 454.37499,130.90625 C 454.02147,128.7152 454.0282,128.51681 454.68749,127.34375 C 455.28673,126.2774 455.33221,125.98843 455.03124,125.125 C 454.83907,124.57396 454.68749,123.38006 454.68749,122.5 C 454.68742,121.52932 454.41207,120.2147 453.96874,119.125 L 453.21874,117.3125 L 453.24999,125.09375 C 453.18708,122.11762 453.09491,118.99719 452.96874,115.625 L 453.34374,111.53125 C 453.57188,108.89834 453.9717,105.42622 454.24999,103.8125 C 454.63425,101.58334 454.74434,99.502399 454.65624,95.09375 L 454.53124,89.28125 L 453.21874,88.03125 L 451.90624,86.78125 L 451.90624,88.59375 C 451.90911,89.583195 452.12626,94.916892 452.37499,100.4375 C 452.57876,104.9636 452.73704,109.14398 452.81249,111.59375 C 452.11655,95.28668 451.47677,79.956649 451.37499,77.5 C 451.35621,77.051519 451.23903,76.537471 451.09374,76 C 451.46771,76.837626 451.61112,76.598468 451.56249,75.3125 C 451.51681,74.108963 451.64836,73.694571 452.34374,72.96875 L 453.18749,72.09375 L 452.18749,71.25 C 451.64427,70.792994 450.35496,70.03519 449.31249,69.5625 C 448.15751,69.038854 447.19864,68.360696 446.84374,67.8125 C 446.5232,67.317586 445.64269,66.347484 444.90624,65.65625 C 443.60745,64.437302 443.58462,64.344577 443.62499,62.59375 C 443.6581,61.151238 443.52775,60.716917 443.06249,60.375 C 442.85867,60.2253 442.72148,60.136242 442.62499,60.15625 z M 461.31249,70.25 C 461.00566,70.267312 460.73448,70.348082 460.37499,70.53125 C 459.88012,70.783277 458.35739,71.276883 456.99999,71.59375 C 453.83589,72.33231 452.77995,73.369062 452.49999,76 C 452.39867,76.950677 452.22148,78.471997 452.09374,79.40625 C 451.87562,81.000125 451.88219,81.147702 452.56249,81.4375 C 453.14147,81.684165 453.32811,81.998189 453.40624,83.09375 C 453.4599,83.848064 453.33294,84.798976 453.12499,85.1875 C 452.78216,85.827745 452.8836,86.045712 454.15624,87.40625 L 455.53124,88.90625 L 455.78124,93.15625 C 456.01172,97.462458 455.82082,101.99883 455.31249,104.28125 C 454.95066,105.90527 454.25831,113.0904 454.24999,115.25 C 454.24538,116.40151 454.48776,117.61583 455.06249,119.03125 C 455.57444,120.29252 455.93749,121.70831 455.93749,122.59375 C 455.93732,123.39994 456.05523,124.5236 456.21874,125.09375 C 456.45697,125.92501 456.39229,126.35975 455.90624,127.3125 C 455.21861,128.66003 455.15263,129.67233 455.62499,131.875 C 455.88205,133.07448 455.85925,133.59884 455.53124,134.28125 C 455.07895,135.22189 455.04964,140.11621 455.46874,143.5 C 455.84023,146.50096 456.16627,144.72074 456.53124,137.4375 C 456.72419,133.58362 457.04172,130.1482 457.31249,129.15625 C 458.51073,124.7659 458.81988,121.41312 458.84374,112.9375 C 458.85963,107.24324 459.01133,104.1139 459.28124,103.0625 C 459.49843,102.21567 460.5199,99.910467 461.56249,97.9375 L 463.46874,94.34375 L 462.59374,89.9375 C 461.35476,83.653965 461.77887,81.077165 465.31249,74.09375 L 466.99999,70.78125 L 465.28124,70.78125 C 464.33428,70.781216 463.03537,70.625993 462.40624,70.4375 C 461.94889,70.300492 461.61915,70.232654 461.31249,70.25 z M 451.71874,82.1875 C 451.6516,82.187227 451.6471,82.865711 451.68749,83.71875 C 451.75562,85.159083 451.76257,85.240664 452.06249,84.8125 C 452.24009,84.558912 452.46034,83.999527 452.53124,83.5625 C 452.63173,82.943208 452.56426,82.69854 452.24999,82.46875 C 452.02823,82.30659 451.78584,82.187768 451.71874,82.1875 z M 348.84374,112.0625 C 348.64771,112.0961 348.45464,112.22833 348.15624,112.4375 C 347.71327,112.74794 346.85573,113.16839 346.21874,113.375 C 345.58165,113.58161 345.06249,113.80324 345.06249,113.875 C 345.06239,113.94676 346.56899,114 348.43749,114 C 350.3059,114 351.84375,113.93243 351.84374,113.84375 C 351.84364,113.75508 351.19488,113.28139 350.40624,112.78125 C 349.52052,112.21961 349.17029,112.00649 348.84374,112.0625 z M 418.24999,113.4375 C 418.30998,113.43032 418.40529,113.44279 418.46874,113.4375 C 417.89299,113.53933 417.33045,113.67973 416.74999,113.90625 C 417.28834,113.67481 417.73562,113.49891 418.24999,113.4375 z M 406.68749,121.03125 C 404.13619,122.2237 401.28126,122.84966 398.37499,122.9375 L 399.53124,122.84375 C 400.8667,122.72708 403.01518,122.29023 404.31249,121.875 C 405.39575,121.52823 406.17674,121.24312 406.68749,121.03125 z M 455.09374,147.21875 L 455.03124,149.375 C 454.9989,150.80725 454.76256,152.01677 454.34374,152.9375 C 453.5888,154.59695 453.53951,155.63064 454.09374,156.96875 L 454.49999,157.96875 L 454.90624,156.8125 C 455.49036,155.12516 455.65446,152.17983 455.34374,149.53125 L 455.09374,147.21875 z M 446.62499,164.125 C 446.45257,164.20492 446.30844,164.30333 446.12499,164.375 C 444.03546,165.19134 440.16604,167.24611 438.34374,168.5 C 440.87216,166.74326 443.66077,165.203 446.62499,164.125 z M 458.74999,186.25 L 458.56249,187.875 C 458.44857,188.77399 458.12993,190.56976 457.87499,191.84375 C 457.44898,193.97212 457.47383,194.29217 457.96874,195.9375 C 458.49345,197.68196 458.48482,197.80731 457.84374,200.125 C 457.48178,201.43328 457.0816,202.96798 456.96874,203.5625 C 456.43868,206.35473 453.82295,210.34257 451.24999,212.25 C 449.44613,213.5871 448.77492,213.88895 446.62499,214.3125 C 444.73117,214.68551 443.9098,214.71779 443.24999,214.46875 C 442.43224,214.16004 442.3245,214.23039 441.53124,215.375 L 440.68749,216.59375 L 441.37499,217.90625 C 441.97728,219.00886 442.06185,219.32354 441.74999,219.90625 C 441.4504,220.46582 441.18685,220.56399 440.46874,220.40625 C 439.60149,220.21571 439.5818,220.2447 439.74999,221.28125 C 439.85189,221.90949 439.79646,222.43721 439.59374,222.5625 C 439.12418,222.85258 439.16886,224.03019 439.68749,225.25 C 439.9246,225.80775 440.26465,227.22504 440.43749,228.375 C 440.67275,229.94098 440.92825,230.60525 441.46874,231.0625 C 441.92069,231.44487 442.42554,231.61803 442.81249,231.5 C 443.15214,231.3963 443.91231,231.23803 444.53124,231.15625 C 445.41767,231.03905 445.77971,230.78396 446.21874,229.96875 C 446.65243,229.16321 447.03073,228.9032 447.93749,228.75 C 448.99078,228.57196 449.11725,228.43031 449.28124,227.40625 C 449.62861,225.23708 449.74832,224.9246 450.49999,224.03125 C 450.9159,223.53681 452.06805,222.71756 453.06249,222.1875 C 454.05689,221.65737 455.07771,220.96136 455.34374,220.65625 C 456.07244,219.82028 457.40625,216.27403 457.93749,213.71875 C 458.19681,212.47101 458.6677,210.61294 458.99999,209.59375 C 459.33219,208.57448 459.90547,205.99831 460.24999,203.875 C 460.59442,201.75161 460.99127,199.46071 461.15624,198.78125 C 461.8686,195.84598 461.27705,191.53117 459.68749,188.1875 L 458.74999,186.25 z M 440.56249,231.75 C 440.45999,231.75472 440.40034,231.90846 440.31249,232.1875 C 440.21157,232.50787 440.01471,232.98337 439.87499,233.25 C 439.73519,233.5166 439.69712,234.09107 439.78124,234.53125 C 439.86538,234.9714 439.77082,235.59385 439.59374,235.90625 C 439.32793,236.3751 439.49353,236.68556 440.56249,237.78125 L 441.87499,239.125 L 442.18749,237.09375 C 442.51107,234.979 442.75766,234.54605 444.49999,233.15625 L 445.56249,232.3125 L 443.62499,232.5 C 442.0221,232.66151 441.59278,232.60789 441.09374,232.15625 C 440.80467,231.89465 440.66497,231.74526 440.56249,231.75 z"/>
+<text x="423" y="133" class="map-label">GALILEE</text>
+<text x="307" y="158" class="map-label">ACRE</text>
+<text x="327" y="477" class="map-label">JERUSALEM</text>
+<text x="270" y="228" class="map-label">HAIFA</text>
+<text x="156" y="544" class="map-label">GAZA</text>
+<text x="372" y="351" class="map-label">NABLUS</text>
+<text x="228" y="397" class="map-label">JAFFA</text>
+<text x="326" y="531" class="map-label">HEBRON</text>
+</svg>
+
+
+                    </div>
+                    <div class="map-details" id="province-details"></div>
+                    </div>
+                    <div class="map-region-info"><strong id="map-region-name">JERUSALEM</strong><span id="map-region-description">Map note: the outline is from a 1946 map, not a verified 1936 administrative-boundary layer. The eight gameplay regions are simplified groupings and do not claim to reproduce the 1936 district, subdistrict, or municipal boundaries.</span></div>
+                </div>
+            </div>
+
+            <!-- 6. MILITARY -->
+            <div id="view-military" class="view-panel" style="display:none;">
+                <div class="dash-card">
+                    <h3 style="color:var(--accent-gold);">POLITICAL ORGANIZATION & COMMUNITY SUPPORT</h3>
+                    <div style="display:flex; gap:10px; margin-top:8px; flex-wrap:wrap;">
+                        <button class="action-btn primary" onclick="fundCommunityOrganizing()">Organize community support</button>
+                    </div>
+                </div>
+                <div class="panel" id="military-procurement-panel"></div>
+                <div class="panel" id="military-manpower-panel"></div>
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Local Networks & Organizers</h3>
+                    <div class="grid-3" id="military-branches-grid"></div>
+                </div>
+            </div>
+
+            <!-- 7. INTELLIGENCE -->
+            <div id="view-intel" class="view-panel" style="display:none;">
+                <div class="dash-card">
+                    <h3 style="color:var(--accent-gold);">POLITICAL AND COMMUNITY NETWORKS</h3>
+                    <p style="font-size:0.76rem;color:var(--text-muted);margin-top:6px;">Fund community reporting and communications. These are modeled civic networks, not a state intelligence service.</p>
+                    <div id="network-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:8px; font-size:0.8rem;">
+                        <div>Community reporting: <strong id="network-reporting-value">20%</strong></div>
+                        <div>Regional contacts: <strong id="network-regional-value">12%</strong></div>
+                        <div>Communications: <strong id="network-communications-value">18%</strong></div>
+                        <div>Information safeguards: <strong id="network-safeguards-value">8%</strong></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Community Contacts</h3>
+                    <div id="wiretaps-container" style="font-size:0.82rem; color:var(--text-main);"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--warning); margin-bottom:8px;">Political Developments</h3>
+                    <div class="grid-3" id="rumors-container"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color:var(--accent-blue); margin-bottom:8px;">Political Reports and Inquiries</h3>
+                    <div class="grid-3" id="cases-container"></div>
+                </div>
+            </div>
+
+            <!-- 8. DIPLOMACY -->
+            <div id="view-diplomacy" class="view-panel" style="display:none;">
+                <div class="dash-card">
+                    <h3 style="color:var(--accent-gold);">REGIONAL POLITICAL CONTACTS</h3>
+                    <p style="font-size:0.8rem; color:var(--text-muted);">Send modeled delegations to neighboring regional contact channels or convene an intercommunal civic meeting. These actions do not imply sovereign diplomatic authority, historical meetings, or recognition.</p>
+                </div>
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Regional Contact Channels</h3>
+                    <div class="grid-3" id="foreign-powers-grid"></div>
+                </div>
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Delegation Priorities</h3>
+                    <p style="font-size:0.78rem;color:var(--text-muted);">Delegations change modeled contact and leadership-influence values; they do not grant formal recognition or alter Mandate authority.</p>
+                    <div id="regional-contact-actions" class="grid-3"></div>
+                </div>
+            </div>
+
+            <!-- 9. HISTORY -->
+            <div id="view-legacy" class="view-panel" style="display:none;">
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Campaign Chronicle</h3>
+                    <div id="generational-timeline-container" style="display:flex; flex-direction:column; gap:6px; font-family:monospace; font-size:0.8rem; color:#94a3b8; max-height:220px; overflow-y:auto; margin-bottom:14px; background:#070a12; padding:10px; border-radius:6px; border:1px solid var(--panel-border);"></div>
+                </div>
+
+                <div class="panel">
+                    <h3 style="color: var(--accent-gold); margin-bottom:8px;">Leadership Record</h3>
+                    <div id="legacy-history-container" style="display:flex; flex-direction:column; gap:10px;"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MODALS -->
+    <div class="modal" id="char-modal">
+        <div class="modal-content">
+            <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                <h3 id="modal-char-name" style="color:var(--accent-gold);"></h3>
+                <span id="modal-char-opinion" style="font-weight:bold; font-size:0.85rem;"></span>
+            </div>
+
+            <div class="char-model-panel">
+                <div class="char-model-scene" id="char-model-scene" aria-label="Character 3D model preview"></div>
+            </div>
+
+            <div id="modal-char-details" class="character-attribute-list" aria-label="Character attributes"></div>
+            <div id="modal-claim-box" style="margin-bottom:10px; font-size:0.75rem; background:#070a12; padding:8px; border-radius:4px; border:1px solid #1e293b;"></div>
+            
+            <div style="margin-top:6px; font-size:0.75rem; color:var(--accent-gold); font-weight:bold;">Character Memory Log:</div>
+            <div id="modal-memory-box" style="font-size:0.72rem; background:#0b1120; padding:6px; border-radius:4px; border:1px solid #1e293b; max-height:80px; overflow-y:auto; margin-bottom:8px;"></div>
+
+            <div class="action-grid" id="modal-actions"></div>
+            <button data-dialog-close style="margin-top:12px; width:100%; background:#334155; border:none; color:white; padding:8px; border-radius:4px; cursor:pointer;" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+
+    <div class="event-modal" id="event-modal">
+        <div class="event-box">
+            <div class="event-category" id="event-modal-category">POLITICAL CRISIS</div>
+            <div class="event-title" id="event-modal-title"></div>
+            <div class="event-desc" id="event-modal-desc"></div>
+            <div id="event-modal-context" style="margin-bottom:12px; font-size:0.8rem; color:var(--text-muted);"></div>
+            <div class="event-choices" id="event-modal-choices"></div>
+        </div>
+    </div>
+
+    <!-- NEW GAME MODAL -->
+    <div class="modal" id="new-game-modal">
+        <div class="modal-content new-game-modal-content">
+            <h2 style="color:var(--accent-gold); margin-bottom:12px; font-family:serif;">BEGIN A PALESTINE 1936 CAMPAIGN</h2>
+            <div class="new-game-form-grid">
+                <div class="form-group full-width">
+                    <label>Playable Community</label>
+                    <select id="ng-community" onchange="configureCampaignPerspective()">
+                        <option value="arab-higher-committee" selected>Arab Higher Committee</option>
+                        <option value="jewish-agency">Jewish Agency and community council</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Political Leader</label>
+                    <input type="text" id="ng-ruler-name" value="Amin al-Husayni" />
+                </div>
+                <div class="form-group">
+                    <label>Political Organization</label>
+                    <input type="text" id="ng-dynasty-name" value="Arab Higher Committee" />
+                </div>
+                <div class="form-group">
+                    <label>Setting</label>
+                    <input type="text" id="ng-realm-name" value="Palestine (British Mandate)" />
+                </div>
+                <div class="form-group">
+                    <label>Political Centre</label>
+                    <input type="text" id="ng-capital-name" value="Jerusalem" />
+                </div>
+                <div class="form-group">
+                    <label>Political Context</label>
+                    <select id="ng-government">
+                        <option value="British Mandate; Arab Higher Committee Leadership" selected>British Mandate; Arab Higher Committee leadership</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Leader's Age</label>
+                    <input type="number" id="ng-ruler-age" value="40" min="16" max="70" />
+                </div>
+                <div class="form-group">
+                    <label>Leadership Focus (+4 base skill)</label>
+                    <select id="ng-ruler-focus">
+                        <option value="diplomacy">Diplomacy</option>
+                        <option value="martial">Martial</option>
+                        <option value="stewardship" selected>Stewardship</option>
+                        <option value="intrigue">Intrigue</option>
+                        <option value="learning">Learning</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Personal Trait</label>
+                    <select id="ng-ruler-trait">
+                        <option value="none" selected>No additional trait</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Difficulty</label>
+                    <select id="ng-difficulty">
+                        <option value="Story">Story</option>
+                        <option value="Normal" selected>Normal</option>
+                        <option value="Hard">Hard</option>
+                        <option value="Brutal">Brutal</option>
+                    </select>
+                    <small id="difficulty-description" style="display:block;margin-top:6px;color:var(--text-muted);">Normal: costs, gains, and routed event penalties ×1.00.</small>
+                </div>
+                <div class="form-group full-width">
+                    <label>Starting Situation</label>
+                    <select id="ng-scenario">
+                        <option value="1936-strike" selected>Historical opening — general strike and committee formation</option>
+                        <option value="stable">Stable opening — alternate-history starting conditions</option>
+                        <option value="crisis">Crisis opening — alternate-history starting conditions</option>
+                        <option value="revolution">High mobilization — alternate-history starting conditions</option>
+                        <option value="military">Heightened Mandate response — alternate-history starting conditions</option>
+                    </select>
+                    <small id="scenario-description-text" style="display:block;margin-top:6px;color:var(--text-muted);">Historical opening, 25 April 1936: support 48; Arab mobilization 35 (Jewish security 35); funds P£5.0M; Mandate response 45; stability 48; trust 35. Campaign values are modeled.</small>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <button class="action-btn" data-dialog-close onclick="closeNewGameModal()">Cancel</button>
+                <button class="action-btn primary" onclick="confirmStartNewGame()">BEGIN CAMPAIGN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOAD GAME MODAL -->
+    <div class="modal" id="load-game-modal">
+        <div class="modal-content">
+            <h2 style="color:var(--accent-gold); margin-bottom:12px;">LOAD CAMPAIGN SAVE</h2>
+            <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">Select an exported Palestine 1936 <code>.json</code> campaign save file from your device.</p>
+            <input type="file" id="save-file-input" accept=".json" onchange="handleSaveFileSelect(event)" style="margin-bottom:14px; width:100%; color:var(--text-main);" />
+            <div id="load-error-message" style="color:var(--danger); font-size:0.8rem; margin-bottom:10px; display:none;"></div>
+            <div id="recent-saves-list" style="margin-bottom:14px;"></div>
+            <button data-dialog-close style="width:100%; background:#334155; border:none; color:white; padding:8px; border-radius:4px; cursor:pointer;" onclick="closeLoadGameModal()">Back</button>
+        </div>
+    </div>
+
+    <!-- PAUSE MENU MODAL -->
+    <div class="modal" id="pause-menu-modal">
+        <div class="modal-content" style="max-width:360px;">
+            <h2 style="color:var(--accent-gold); text-align:center; margin-bottom:16px;">CAMPAIGN MENU</h2>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button class="action-btn primary" onclick="saveGameToAutosave()">💾 Save Game (Browser Autosave)</button>
+                <button class="action-btn" onclick="exportSaveFile()">📜 Save As File (.json)</button>
+                <button class="action-btn" onclick="showLoadGameModal()">📂 Load Save File</button>
+                <button class="action-btn" onclick="showSettingsModal()">&#x2699;&#xFE0F; Settings & Debug Mode</button>
+                <button class="action-btn" style="border-color:var(--danger); color:var(--danger);" onclick="promptReturnToTitle()">🏛️ Return to Title Screen</button>
+                <button class="action-btn" data-dialog-close onclick="closePauseMenu()">&#x25B6; Resume Game</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RETURN TO TITLE CONFIRMATION MODAL -->
+    <div class="modal" id="return-title-modal">
+        <div class="modal-content" style="max-width:380px;">
+            <h3 style="color:var(--warning); margin-bottom:10px;">RETURN TO TITLE SCREEN?</h3>
+            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:14px;">Any unsaved progress since your last manual save or autosave will be lost.</p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <button class="action-btn primary" onclick="saveAndReturnToTitle()">💾 Save & Return</button>
+                <button class="action-btn" style="border-color:var(--danger); color:var(--danger);" onclick="returnToTitleWithoutSaving()">&#x26A0;&#xFE0F; Return Without Saving</button>
+                <button class="action-btn" data-dialog-close onclick="closeReturnTitleModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS & DEBUG MODAL -->
+    <div class="modal" id="settings-modal">
+        <div class="modal-content" style="max-width:540px;">
+            <h2 style="color:var(--accent-gold); margin-bottom:12px;">SYSTEM SETTINGS & DEVELOPER DEBUG</h2>
+            <fieldset class="accessibility-settings">
+                <legend>Accessibility & language</legend>
+                <label for="setting-language">Language</label>
+                <select id="setting-language" onchange="setLocale(this.value)">
+                    <option value="en">English</option>
+                    <option value="ar">العربية — Arabic</option>
+                    <option value="he">עברית — Hebrew</option>
+                </select>
+                <label for="setting-text-size">Text size</label>
+                <select id="setting-text-size" onchange="applyTextSize(this.value)">
+                    <option value="default">Default</option>
+                    <option value="large">Large</option>
+                    <option value="larger">Extra large</option>
+                </select>
+                <label class="accessibility-checkbox" for="setting-reduced-motion">
+                    <input type="checkbox" id="setting-reduced-motion" onchange="applyReducedMotion(this.checked)" />
+                    <span>Reduce motion</span>
+                </label>
+            </fieldset>
+            <div style="font-size:0.85rem; display:flex; flex-direction:column; gap:12px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="checkbox" id="chk-debug-mode" onchange="toggleDebugMode(this.checked)" />
+                    <span>Enable Developer Debug Console</span>
+                </label>
+                <div id="debug-panel-container" style="display:none; background:#070a12; padding:10px; border-radius:6px; border:1px solid var(--panel-border);"></div>
+            </div>
+            <button data-dialog-close style="margin-top:14px; width:100%; background:#334155; border:none; color:white; padding:8px; border-radius:4px; cursor:pointer;" onclick="closeSettingsModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- CREDITS MODAL -->
+    <div class="modal" id="credits-modal">
+        <div class="modal-content" style="max-width:440px; text-align:center;">
+            <h2 style="color:var(--accent-gold); margin-bottom:8px; font-family:serif;">PALESTINE 1936</h2>
+            <p style="font-size:0.8rem; color:var(--accent-blue); margin-bottom:12px;">A historical political strategy campaign</p>
+            <div style="font-size:0.8rem; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">
+                Designed as a living political & dynastic historical simulator.<br/>
+                Built with HTML5, CSS3, Vanilla JavaScript, and Playwright verification architecture.
+            </div>
+            <button data-dialog-close style="width:100%; background:#334155; border:none; color:white; padding:8px; border-radius:4px; cursor:pointer;" onclick="closeCreditsModal()">Close</button>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <!-- Use normal asset URLs; a production build can add fingerprinted files. -->
+    <script src="gameState.js"></script>
+    <script src="communityWorks.js"></script>
+    <script src="saveSystem.js"></script>
+    <script src="revolution.js"></script>
+    <script src="simulation.js"></script>
+    <script src="events.js"></script>
+    <script src="ui.js"></script>
+    <script src="actions.js"></script>
+    <script src="debug.js"></script>
+    <script src="main.js"></script>
+    <script src="localization.js"></script>
+    <script src="accessibility.js"></script>
+</body>
+</html>

@@ -1,5 +1,9 @@
 // actions.js – User-Triggered Action Handlers & Systems Controllers
 
+function getLocalizedConfirmation(message) {
+    return typeof translateText === "function" ? translateText(message) : message;
+}
+
 function setSpeed(s) {
     game.speed = s;
     document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
@@ -24,26 +28,51 @@ function bypassMonth() {
         return;
     }
     setSpeed(0);
-    simulateMonth();
+    const startingMonth = game.totalMonthsPassed || 0;
+    while (
+        (game.totalMonthsPassed || 0) === startingMonth &&
+        !game.activeEvent &&
+        !game.gameOver
+    ) {
+        simulateDay(true);
+    }
+    if (game.activeEvent) {
+        saveGame();
+        updateUI();
+    }
 }
 
 function switchMainView(v) {
-    document.querySelectorAll('.view-panel').forEach(p => p.style.display = 'none');
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view-panel').forEach(p => {
+        p.style.display = 'none';
+        p.setAttribute('aria-hidden', 'true');
+    });
+    document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+        b.tabIndex = -1;
+    });
 
     const targetView = document.getElementById(`view-${v}`);
     if (targetView) {
         targetView.style.display = 'flex';
+        targetView.setAttribute('aria-hidden', 'false');
     }
 
-    const navBtn = document.querySelector(`.nav-btn[onclick*="'${v}'"]`) || document.querySelector(`.nav-btn[onclick*='"${v}"']`);
+    const navBtn = document.querySelector(`.nav-btn[data-tab-name="${v}"]`) ||
+        document.querySelector(`.nav-btn[onclick*="'${v}'"]`) ||
+        document.querySelector(`.nav-btn[onclick*='"${v}"']`);
     if (navBtn) {
         navBtn.classList.add('active');
+        navBtn.setAttribute('aria-selected', 'true');
+        navBtn.tabIndex = 0;
     } else {
         const btns = document.querySelectorAll('.nav-btn');
         for (const btn of btns) {
             if (btn.textContent.trim().toLowerCase().includes(v)) {
                 btn.classList.add('active');
+                btn.setAttribute('aria-selected', 'true');
+                btn.tabIndex = 0;
                 break;
             }
         }
@@ -55,11 +84,19 @@ function switchMainView(v) {
 
 function switchTab(t) {
     game.currentTab = t;
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+        b.tabIndex = -1;
+    });
     const btns = document.querySelectorAll('.tab-btn');
     for (const btn of btns) {
-        if (btn.textContent.trim().toLowerCase().includes(t)) {
+        if (btn.dataset.tabName === t || btn.textContent.trim().toLowerCase().includes(t)) {
             btn.classList.add('active');
+            btn.setAttribute('aria-selected', 'true');
+            btn.tabIndex = 0;
+            const panel = document.getElementById("sidebar-panel");
+            if (panel) panel.setAttribute("aria-labelledby", btn.id);
             break;
         }
     }
@@ -88,7 +125,7 @@ const PALESTINE_VOLUNTEER_RECRUITMENT = {
     monthlyMaintenancePerVolunteer: 0.005,
     maximum: 25000
 };
-const PALESTINE_LOCAL_PUBLIC_WORKS_COST = 5.0;
+const PALESTINE_LOCAL_PUBLIC_WORKS_COST = 0.5;
 const PALESTINE_REVOLUTION_OPERATIONS = {
     armedResistance: { name: "Armed resistance", cost: 0.2, duration: 2 },
     districtDefense: { name: "District defense", cost: 0.15, duration: 2 },
@@ -126,26 +163,39 @@ function organizePalestinianCollectiveAction(actionId, provinceId) {
         log("Public action could not be organized: choose a valid action and district.");
         return;
     }
-    if (game.realm.treasury < action.cost) {
-        log(`${action.name} in ${province.name} requires P£${action.cost.toFixed(2)}M in committee funds.`);
+    if (province.actionTakenThisMonth) {
+        log(`Local organizers in ${province.name} have completed this month's committee action.`);
+        return;
+    }
+    const actionCost = typeof applyDifficultyCost === 'function' ? applyDifficultyCost(action.cost) : action.cost;
+    if (game.realm.treasury < actionCost) {
+        log(`${action.name} in ${province.name} requires P£${actionCost.toFixed(2)}M in committee funds.`);
         return;
     }
 
-    game.realm.treasury = +(game.realm.treasury - action.cost).toFixed(2);
-    province.unrest = Math.min(100, (Number(province.unrest) || 0) + action.unrest);
-    province.loyalty = Math.min(100, (Number(province.loyalty) || 0) + action.support);
-    game.revolution.organization = Math.min(100, (Number(game.revolution.organization) || 0) + action.organization);
-    game.revolution.popularSupport = Math.min(100, (Number(game.revolution.popularSupport) || 0) + action.support);
-    game.regime.revolutionaryPressure = Math.min(100, (Number(game.regime.revolutionaryPressure) || 0) + (actionId === "strike" ? 3 : 1));
+    const undoSnapshot = typeof beginCampaignAction === 'function'
+        ? beginCampaignAction(`${action.name} in ${province.name}`)
+        : null;
+    game.realm.treasury = +(game.realm.treasury - actionCost).toFixed(2);
+    province.unrest = Math.min(100, (Number(province.unrest) || 0) + (typeof applyDifficultyPenalty === 'function' ? applyDifficultyPenalty(action.unrest) : action.unrest));
+    province.loyalty = Math.min(100, (Number(province.loyalty) || 0) + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(action.support) : action.support));
+    province.actionTakenThisMonth = true;
+    province.eventHistory ||= [];
+    province.eventHistory.push({ date: game.date.toISOString(), type: 'player action', title: `${action.name} organized` });
+    game.revolution.organization = Math.min(100, (Number(game.revolution.organization) || 0) + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(action.organization) : action.organization));
+    game.revolution.popularSupport = Math.min(100, (Number(game.revolution.popularSupport) || 0) + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(action.support) : action.support));
+    game.regime.revolutionaryPressure = Math.min(100, (Number(game.regime.revolutionaryPressure) || 0) + (typeof applyDifficultyPenalty === 'function' ? applyDifficultyPenalty(actionId === "strike" ? 3 : 1) : (actionId === "strike" ? 3 : 1)));
     if (actionId === "strike") game.realm.gdp = Math.max(20, game.realm.gdp - 0.05);
     recordPalestineConduct(action.name, action.conduct);
     game.monthActions.push({
         headline: `${action.name.toUpperCase()} IN ${province.name.toUpperCase()}`,
         lead: `Local organizers report a ${action.name.toLowerCase()} in ${province.name}. Support and organization shifted, while Mandate pressure and disruption rose.`
     });
+    if (typeof recordCampaignPlayerAction === 'function') recordCampaignPlayerAction(`Public action: ${province.name}`, action.name);
     log(`${action.name} organized in ${province.name}; local support increased and public pressure rose.`);
     updateUI();
     saveGame();
+    if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
 }
 
 function organizeJewishCommunityAction(actionId) {
@@ -170,16 +220,20 @@ function organizeJewishCommunityAction(actionId) {
         log("Community initiative could not be organized: choose a valid initiative.");
         return;
     }
-    if (game.realm.treasury < action.cost) {
-        log(`${action.name} requires P£${action.cost.toFixed(2)}M in community funds.`);
+    const actionCost = typeof applyDifficultyCost === 'function' ? applyDifficultyCost(action.cost) : action.cost;
+    if (game.realm.treasury < actionCost) {
+        log(`${action.name} requires P£${actionCost.toFixed(2)}M in community funds.`);
         return;
     }
-    game.realm.treasury = +(game.realm.treasury - action.cost).toFixed(2);
-    jewishCampaign.support = Math.min(100, jewishCampaign.support + action.support);
-    jewishCampaign.relief = Math.min(100, jewishCampaign.relief + action.relief);
-    jewishCampaign.diplomacy = Math.min(100, jewishCampaign.diplomacy + action.diplomacy);
-    jewishCampaign.security = Math.min(100, jewishCampaign.security + (action.security || 0));
-    game.theme.communityRelations = Math.max(0, Math.min(100, (Number(game.theme.communityRelations) || 35) + (action.relations || 0)));
+    const undoSnapshot = typeof beginCampaignAction === 'function'
+        ? beginCampaignAction(action.name)
+        : null;
+    game.realm.treasury = +(game.realm.treasury - actionCost).toFixed(2);
+    jewishCampaign.support = Math.min(100, jewishCampaign.support + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(action.support) : action.support));
+    jewishCampaign.relief = Math.min(100, jewishCampaign.relief + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(action.relief) : action.relief));
+    jewishCampaign.diplomacy = Math.min(100, jewishCampaign.diplomacy + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(action.diplomacy) : action.diplomacy));
+    jewishCampaign.security = Math.min(100, jewishCampaign.security + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(action.security || 0) : (action.security || 0)));
+    game.theme.communityRelations = Math.max(0, Math.min(100, (Number(game.theme.communityRelations) || 35) + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(action.relations || 0) : (action.relations || 0))));
     if (actionId === "protest") game.realm.stability = Math.max(0, game.realm.stability - 0.5);
     if (actionId === "strike") game.realm.gdp = Math.max(20, game.realm.gdp - 0.05);
     recordPalestineConduct(action.name, action.conduct);
@@ -187,9 +241,11 @@ function organizeJewishCommunityAction(actionId) {
         headline: `${action.name.toUpperCase()}`,
         lead: `Jewish Agency and community organizers report progress on ${action.name.toLowerCase()}.`
     });
+    if (typeof recordCampaignPlayerAction === 'function') recordCampaignPlayerAction('Jewish Agency community action', action.name);
     log(`${action.name} completed; Jewish community support is now ${jewishCampaign.support}%.`);
     updateUI();
     saveGame();
+    if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
 }
 
 function declarePalestinianRevolution() {
@@ -204,7 +260,11 @@ function declarePalestinianRevolution() {
         log("The alternate-history armed uprising has already been declared.");
         return;
     }
+    if (!window.confirm(getLocalizedConfirmation("Declare an armed uprising? This creates a major alternate-history divergence and brings ongoing conflict and risk. Undo is available only until time advances, another action is taken, or the page is reloaded. Continue?"))) return;
 
+    const undoSnapshot = typeof beginCampaignAction === 'function'
+        ? beginCampaignAction("declared an armed uprising")
+        : null;
     revolution.active = true;
     revolution.crushed = false;
     revolution.revolutionDeclared = true;
@@ -220,6 +280,7 @@ function declarePalestinianRevolution() {
     log("ALTERNATE HISTORY: The political movement declares an armed uprising against British Mandate rule.");
     updateUI();
     saveGame();
+    if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
 }
 
 function organizePalestinianArmedVolunteers() {
@@ -237,7 +298,11 @@ function organizePalestinianArmedVolunteers() {
         log(`Volunteer organizing requires P£${recruitment.cost.toFixed(2)}M, ${recruitment.count.toLocaleString()} available adult volunteers, and remaining capacity.`);
         return;
     }
+    if (!window.confirm(getLocalizedConfirmation(`Organize ${recruitment.count.toLocaleString()} armed volunteers? This alternate-history choice spends funds and adds recurring monthly maintenance. Undo is available only until time advances, another action is taken, or the page is reloaded. Continue?`))) return;
 
+    const undoSnapshot = typeof beginCampaignAction === 'function'
+        ? beginCampaignAction("organized armed volunteers")
+        : null;
     game.realm.treasury = +(game.realm.treasury - recruitment.cost).toFixed(2);
     revolution.active = true;
     revolution.armedManpower = Math.max(0, Number(revolution.armedManpower) || 0) + recruitment.count;
@@ -251,6 +316,7 @@ function organizePalestinianArmedVolunteers() {
     log(`ALTERNATE HISTORY: ${recruitment.count.toLocaleString()} armed volunteers join the movement; P£${recruitment.cost.toFixed(2)}M is spent on organizing, with P£${(recruitment.count * recruitment.monthlyMaintenancePerVolunteer).toFixed(2)}M monthly maintenance.`);
     updateUI();
     saveGame();
+    if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
 }
 
 function launchPalestinianOperation(operationId, provinceId) {
@@ -283,7 +349,11 @@ function launchPalestinianOperation(operationId, provinceId) {
         log(`${operation.name} requires at least 100 organized volunteers.`);
         return;
     }
+    if (!window.confirm(getLocalizedConfirmation(`Start ${operation.name} in ${province.name}? This alternate-history operation spends funds and may have lasting consequences. Undo is available only until time advances, another action is taken, or the page is reloaded. Continue?`))) return;
 
+    const undoSnapshot = typeof beginCampaignAction === 'function'
+        ? beginCampaignAction(`${operation.name} in ${province.name}`)
+        : null;
     game.realm.treasury = +(game.realm.treasury - operation.cost).toFixed(2);
     game.revolution.activeOperations.push({
         operationId,
@@ -298,6 +368,7 @@ function launchPalestinianOperation(operationId, provinceId) {
     log(`ALTERNATE HISTORY: ${operation.name} begins in ${province.name}; expected duration ${operation.duration} month(s).`);
     updateUI();
     saveGame();
+    if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
 }
 
 function completePalestinianUprising() {
@@ -320,16 +391,20 @@ function completePalestinianUprising() {
 }
 
 function fundCommunityOrganizing() {
-    if (game.theme?.id !== "palestine-1936") return;
-    const cost = 0.1;
+    if (game.theme?.id !== "palestine-1936" || game.theme.playerCommunity === 'jewish-agency') return;
+    const cost = typeof applyDifficultyCost === 'function' ? applyDifficultyCost(0.1) : 0.1;
     if ((Number(game.realm?.treasury) || 0) < cost) {
         log("Community organizing could not be funded: campaign funds are insufficient.");
         return;
     }
+    const undoSnapshot = typeof beginCampaignAction === 'function'
+        ? beginCampaignAction('funded community organizing')
+        : null;
     game.realm.treasury -= cost;
-    game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + 3);
-    game.revolution.popularSupport = Math.min(100, (game.revolution.popularSupport || 0) + 2);
-    game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + 2);
+    game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(3) : 3));
+    game.revolution.popularSupport = Math.min(100, (game.revolution.popularSupport || 0) + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(2) : 2));
+    game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + (typeof applyDifficultyGain === 'function' ? applyDifficultyGain(2) : 2));
+    if (typeof recordCampaignPlayerAction === 'function') recordCampaignPlayerAction('Community organization', 'Funded local relief, communications, and political organizing');
     const community = game.theme.playerCommunity === "jewish-agency" ? "Jewish Agency" : "Arab Higher Committee";
     log(`${community} funds support local relief, communications, and political organizing.`);
     game.monthActions.push({
@@ -337,6 +412,8 @@ function fundCommunityOrganizing() {
         lead: `${community} allocates funds to strengthen community relief and political coordination.`
     });
     updateUI();
+    if (typeof saveGame === 'function') saveGame();
+    if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
 }
 
 function defenseProcurement(categoryId = 'armored') {
@@ -386,16 +463,21 @@ function adjustMilitaryBudget(cost) {
     defenseProcurement(cost === 0.5 ? 'armored' : 'smallArms');
 }
 
-function issueSovereignBonds(amount) {
+function collectCommunityContributions(amount) {
     if (game.theme?.id === "palestine-1936") {
         const contribution = Math.max(0, Number(amount) || 0);
         if ((game.realm.inflation || 0) >= 20) {
             log("Contributions are paused while prices remain exceptionally unstable.");
             return;
         }
+        const undoSnapshot = typeof beginCampaignAction === 'function'
+            ? beginCampaignAction('collected community contributions')
+            : null;
         game.realm.treasury += contribution;
         log(`Supporters contribute P£${contribution.toFixed(1)}M to the committee fund.`);
         updateUI();
+        if (typeof saveGame === 'function') saveGame();
+        if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
         return;
     }
     const debtCeiling = game.getSovereignDebtCeiling();
@@ -415,6 +497,11 @@ function issueSovereignBonds(amount) {
     game.realm.treasury += approvedAmount;
     log(`ISSUED $${approvedAmount.toFixed(1)}B IN SOVEREIGN DEBT BONDS. Debt ceiling: $${debtCeiling.toFixed(1)}B.`);
     updateUI();
+}
+
+// Preserve compatibility with existing saved campaigns or bookmarked UI actions.
+function issueSovereignBonds(amount) {
+    return collectCommunityContributions(amount);
 }
 
 function declareSovereignBankruptcy() {
@@ -542,7 +629,7 @@ function negotiateTreaty(powerId) {
     const p = game.diplomacy.powers.find(x => x.id === powerId);
     if (!p) return;
     if (game.theme?.id === "palestine-1936") {
-        const cost = 0.1;
+        const cost = typeof applyDifficultyCost === 'function' ? applyDifficultyCost(0.1) : 0.1;
         if (game.realm.treasury < cost) {
             log(`The committee cannot fund a political delegation to ${p.name}.`);
             return;
@@ -2348,6 +2435,7 @@ function loadGame() {
             localStorage.removeItem('vancuria_save');
             return false;
         }
+        if (typeof clearCampaignUndo === 'function') clearCampaignUndo();
         Object.assign(game, loaded);
         if (!loaded.theme?.id) game.theme = null;
 
@@ -2417,11 +2505,14 @@ function configureCampaignPerspective() {
 }
 
 function startNewGameConfigured(config = {}) {
+    if (game.theme?.id && !window.confirm(getLocalizedConfirmation("Start a new campaign and replace the current one? Export a save first if you want to keep it. Continue?"))) return;
+    if (typeof clearCampaignUndo === 'function') clearCampaignUndo();
     if (typeof game.applyPalestine1936Scenario === 'function') game.applyPalestine1936Scenario();
     const jewishCampaign = config.playerCommunity === "jewish-agency";
     game.theme.playerCommunity = jewishCampaign ? "jewish-agency" : "arab-higher-committee";
     game.theme.playerConduct = { score: 0, label: "Peaceful community organizer", actions: [] };
     game.theme.roleplayEventState = { nextAtMonth: 2, sequence: 0 };
+    game.theme.lastTimelineDate = new Date(1936, 3, 18).toISOString();
     game.theme.communityRelations = 35;
     if (jewishCampaign) {
         game.theme.title = "Palestine, 1936 — Jewish Agency";
@@ -2535,28 +2626,59 @@ function startNewGameConfigured(config = {}) {
 
     // Apply scenario modifier
     const scenarioMap = {
-        "1936-strike": { approval: 48, fervor: 35, treasury: 5.0, coupRisk: 0 },
-        stable: { approval: 70, fervor: 10, treasury: 5.0, coupRisk: 0 },
-        crisis: { approval: 48, fervor: 35, treasury: 5.0, coupRisk: 0 },
-        revolution: { approval: 32, fervor: 75, treasury: 5.0, coupRisk: 0 },
-        military: { approval: 45, fervor: 25, treasury: 5.0, coupRisk: 0 }
+        "1936-strike": { approval: 48, fervor: 35, treasury: 5.0, mandateResponse: 45, stability: 48 },
+        stable: { approval: 58, fervor: 18, treasury: 6.0, mandateResponse: 35, stability: 65 },
+        crisis: { approval: 42, fervor: 48, treasury: 4.5, mandateResponse: 55, stability: 40 },
+        revolution: { approval: 36, fervor: 68, treasury: 4.0, mandateResponse: 65, stability: 32 },
+        military: { approval: 45, fervor: 28, treasury: 4.5, mandateResponse: 68, stability: 52 }
     };
     const mod = scenarioMap[scenario] || scenarioMap["1936-strike"];
+    if (jewishCampaign) {
+        const starts = {
+            '1936-strike': { support: 48, security: 35, diplomacy: 35, relief: 0, relations: 35 },
+            stable: { support: 58, security: 42, diplomacy: 42, relief: 8, relations: 45 },
+            crisis: { support: 42, security: 28, diplomacy: 30, relief: 0, relations: 25 },
+            revolution: { support: 36, security: 25, diplomacy: 24, relief: 0, relations: 25 },
+            military: { support: 45, security: 30, diplomacy: 32, relief: 0, relations: 35 }
+        };
+        game.theme.jewishCampaign = { ...(starts[scenario] || starts['1936-strike']) };
+        game.theme.communityRelations = game.theme.jewishCampaign.relations;
+    } else {
+        const relations = { '1936-strike': 35, stable: 45, crisis: 25, revolution: 25, military: 35 };
+        game.theme.communityRelations = relations[scenario] || 35;
+    }
     game.realm.approval = mod.approval;
     game.realm.treasury = mod.treasury;
+    game.realm.stability = mod.stability ?? game.realm.stability;
     if (game.revolution) {
         game.revolution.fervor = mod.fervor;
+        game.revolution.popularSupport = mod.approval;
         game.revolution.active = scenario === "1936-strike" || scenario === "crisis" || mod.fervor >= 70;
         game.revolution.stage = game.revolution.active ? "agitation" : "dormant";
     }
     if (game.regime) game.regime.revolutionaryPressure = mod.fervor;
-    if (game.military) {
-        game.military.coupRisk = mod.coupRisk;
-        game.military.officerConspiracy = Math.min(100, mod.coupRisk + 30);
-    }
-    game.difficultyRules = {
-        economicPressure: difficulty === "Story" ? 0.75 : difficulty === "Brutal" ? 1.35 : difficulty === "Hard" ? 1.15 : 1
+    game.revolution.governmentResponse = mod.mandateResponse;
+    const difficultyRules = {
+        Story: { costMultiplier: 0.8, gainMultiplier: 1.2, eventPenaltyMultiplier: 0.75 },
+        Normal: { costMultiplier: 1, gainMultiplier: 1, eventPenaltyMultiplier: 1 },
+        Hard: { costMultiplier: 1.15, gainMultiplier: 0.9, eventPenaltyMultiplier: 1.15 },
+        Brutal: { costMultiplier: 1.35, gainMultiplier: 0.75, eventPenaltyMultiplier: 1.35 }
     };
+    game.difficultyRules = { ...(difficultyRules[difficulty] || difficultyRules.Normal) };
+    game.theme.scenarioDescription = SCENARIO_DETAILS[scenario] || SCENARIO_DETAILS['1936-strike'];
+    game.theme.campaignStartedAt = game.date.toISOString();
+    game.theme.campaignEnded = false;
+    game.history = { timeline: [], legacyPoints: 0, events: [], milestones: {}, networkActions: [], regionalActions: [], playerActions: [] };
+    game.theme.regionalContacts = [
+        { id: 'transjordan', name: 'Transjordan', relationship: 25 },
+        { id: 'egypt', name: 'Egypt', relationship: 25 },
+        { id: 'syria', name: 'Syria', relationship: 25 },
+        { id: 'lebanon', name: 'Lebanon', relationship: 25 }
+    ];
+    if (typeof initializePalestineHistoricalTimeline === 'function') {
+        initializePalestineHistoricalTimeline();
+        game.theme.lastTimelineDate = game.date.toISOString();
+    }
 
     // Reset intelligence
     game.intelligenceSystem = {
@@ -2601,6 +2723,7 @@ function confirmStartNewGame() {
     // Rebuild from the default registry so no old campaign state leaks into a scenario.
     sessionStorage.setItem('pending_new_game', JSON.stringify(newGameConfig));
     localStorage.removeItem('vancuria_save');
+    localStorage.removeItem('palestine_1936_autosave');
     localStorage.removeItem('dynasty_state_autosave');
     location.reload();
 }

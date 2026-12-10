@@ -1,6 +1,7 @@
 // ui.js – Dynamic View Renderers for 9 Navigation Systems & Generational Visual Tree
 
 let currentMediaOutlet = 'state';
+let lastCampaignUndo = null;
 
 function setSafeText(id, text) {
     const el = document.getElementById(id);
@@ -14,6 +15,483 @@ function formatCampaignMoney(amount, digits = 2) {
         : `$${value.toFixed(digits)}B`;
 }
 
+function beginCampaignAction(label) {
+    if (game.theme?.id !== 'palestine-1936' || typeof serializeGameState !== 'function') return null;
+    return {
+        label,
+        state: serializeGameState(game),
+        activeEvent: game.activeEvent,
+        eventQueue: (game.aiDirector?.eventQueue || []).slice(),
+        logHtml: document.getElementById('log')?.innerHTML || ''
+    };
+}
+
+function getCampaignActionChanges(before) {
+    const changes = [];
+    const addChange = (label, oldValue, newValue, unit = '', digits = 0) => {
+        const oldNumber = Number(oldValue);
+        const newNumber = Number(newValue);
+        if (!Number.isFinite(oldNumber) || !Number.isFinite(newNumber)) return;
+        const delta = newNumber - oldNumber;
+        if (Math.abs(delta) < 0.005) return;
+        const amount = Math.abs(delta).toFixed(digits);
+        changes.push(`${label} ${delta > 0 ? '+' : '-'}${amount}${unit}`);
+    };
+    const jewish = before.theme?.playerCommunity === 'jewish-agency';
+
+    addChange('Funds (P£)', before.realm?.treasury, game.realm?.treasury, 'M', 2);
+    addChange(
+        jewish ? 'Community support' : 'Movement support',
+        jewish ? before.theme?.jewishCampaign?.support : before.revolution?.popularSupport,
+        jewish ? game.theme?.jewishCampaign?.support : game.revolution?.popularSupport,
+        '%'
+    );
+    addChange(
+        jewish ? 'Relief capacity' : 'Organization',
+        jewish ? before.theme?.jewishCampaign?.relief : before.revolution?.organization,
+        jewish ? game.theme?.jewishCampaign?.relief : game.revolution?.organization,
+        '%'
+    );
+    if (jewish) {
+        addChange('Diplomatic capacity', before.theme?.jewishCampaign?.diplomacy, game.theme?.jewishCampaign?.diplomacy, '%');
+        addChange('Community protection', before.theme?.jewishCampaign?.security, game.theme?.jewishCampaign?.security, '%');
+    }
+    addChange('Community trust', before.theme?.communityRelations, game.theme?.communityRelations, '%');
+    addChange('Political standing', before.dynasty?.influence, game.dynasty?.influence, '%');
+    addChange('Movement legitimacy', before.realm?.legitimacy, game.realm?.legitimacy, '%');
+    addChange('Community conditions', before.realm?.stability, game.realm?.stability, '%');
+    addChange('Mandate response', before.revolution?.governmentResponse, game.revolution?.governmentResponse, '%');
+    addChange('Mandate pressure', before.regime?.revolutionaryPressure, game.regime?.revolutionaryPressure, '%');
+    addChange('Reporting capacity', before.intelligenceSystem?.domestic, game.intelligenceSystem?.domestic, '%');
+    addChange('Public information network', before.intelligenceSystem?.counterIntel, game.intelligenceSystem?.counterIntel, '%');
+    addChange('Regional information', before.intelligenceSystem?.foreign, game.intelligenceSystem?.foreign, '%');
+    addChange('Local economy', before.realm?.gdp, game.realm?.gdp, 'M', 2);
+
+    const previousContacts = new Map((before.theme?.regionalContacts || []).map(contact => [String(contact.id), contact]));
+    (game.theme?.regionalContacts || []).forEach(contact => {
+        const previous = previousContacts.get(String(contact.id));
+        if (previous) addChange(`${contact.name} contact`, previous.relationship, contact.relationship, '%');
+    });
+
+    const previousDistricts = new Map((before.provinces || []).map(province => [String(province.id), province]));
+    (game.provinces || []).forEach(province => {
+        const previous = previousDistricts.get(String(province.id));
+        if (!previous) return;
+        addChange(`${province.name} support`, previous.loyalty, province.loyalty, '%');
+        addChange(`${province.name} unrest`, previous.unrest, province.unrest, '%');
+        addChange(`${province.name} development`, previous.dev, province.dev);
+        addChange(`${province.name} infrastructure`, previous.infra, province.infra);
+    });
+
+    return changes.slice(0, 5);
+}
+
+function completeCampaignAction(snapshot) {
+    if (!snapshot) return;
+    const feedback = document.getElementById('campaign-action-feedback');
+    const text = document.getElementById('campaign-action-feedback-text');
+    if (!feedback || !text) return;
+
+    const restoredBefore = typeof deserializeGameState === 'function'
+        ? deserializeGameState(snapshot.state)
+        : snapshot.state;
+    const changes = getCampaignActionChanges(restoredBefore);
+    const effects = changes.length
+        ? changes.join('; ')
+        : 'No tracked meter changed immediately; this choice may affect later events.';
+    text.textContent = `After ${snapshot.label}: ${effects}. Because you chose this, the results are recorded in the campaign. Undo is available until time advances, another action is taken, or the page is reloaded.`;
+    lastCampaignUndo = snapshot;
+    lastCampaignUndo.expectedState = serializeGameState(game);
+    feedback.hidden = false;
+}
+
+function dismissCampaignActionFeedback() {
+    lastCampaignUndo = null;
+    const feedback = document.getElementById('campaign-action-feedback');
+    if (feedback) feedback.hidden = true;
+}
+
+function undoLastCampaignAction() {
+    if (!lastCampaignUndo || typeof deserializeGameState !== 'function') return;
+    const snapshot = lastCampaignUndo;
+    if (JSON.stringify(serializeGameState(game)) !== JSON.stringify(snapshot.expectedState)) {
+        dismissCampaignActionFeedback();
+        log('Undo expired because the campaign changed after that action.');
+        return;
+    }
+    const restored = deserializeGameState(snapshot.state);
+    restored.activeEvent = snapshot.activeEvent;
+    if (restored.aiDirector) restored.aiDirector.eventQueue = snapshot.eventQueue;
+    Object.assign(game, restored);
+    if (typeof game.bindStateMetrics === 'function') game.bindStateMetrics();
+    const logBox = document.getElementById('log');
+    if (logBox) logBox.innerHTML = snapshot.logHtml;
+
+    lastCampaignUndo = null;
+    const feedback = document.getElementById('campaign-action-feedback');
+    if (feedback) feedback.hidden = true;
+    if (game.activeEvent) {
+        if (typeof setSpeed === 'function') setSpeed(0);
+    } else if (typeof setSpeed === 'function') {
+        setSpeed(Number(game.speed) || 0);
+    }
+    if (typeof updateUI === 'function') updateUI();
+    if (game.activeEvent && typeof triggerEventModal === 'function') {
+        triggerEventModal(game.activeEvent);
+    } else {
+        const eventModal = document.getElementById('event-modal');
+        if (eventModal) eventModal.style.display = 'none';
+    }
+    log(`Undid campaign action: ${snapshot.label}.`);
+    if (typeof saveGame === 'function') saveGame();
+}
+
+function clearCampaignUndo() {
+    lastCampaignUndo = null;
+    const feedback = document.getElementById('campaign-action-feedback');
+    if (feedback) feedback.hidden = true;
+}
+
+const tutorialSteps = [
+    { view: 'overview', title: '1. Start with the Bulletin', text: 'The Bulletin is your home screen for headlines, dates, objectives, and campaign status. Documented events are distinguished from modeled reports and alternate-history choices.' },
+    { view: 'overview', title: '2. The nine views', text: 'Bulletin: updates and events. Leadership: continuity and leaders. Politics: organizations and modeled support. Resources: funds and community works. Districts: local stats and actions. Organization: campaign initiatives. Networks: community reporting and information sharing. Regional Contacts: political delegations and civic meetings. Chronicle: dated milestones and campaign history. You can ignore most views at first; start with the Bulletin, Districts, and Resources.' },
+    { view: 'map', title: '3. Districts', text: 'Select a district to inspect its modeled population, infrastructure, support, unrest, recent actions, and localized campaign reports. Each district allows one local action per month. The map uses simplified gameplay regions and a 1946 outline, not verified 1936 administrative borders.' },
+    { view: 'economy', title: '4. Resources', text: 'Committee funds are the spendable pool. GDP, debt, and other financial values are modeled estimates, not audited historical accounts. Check costs before funding an initiative.' },
+    { view: 'factions', title: '5. Politics', text: 'Use this view to see political organizations, modeled support, and campaign capacity. These values are not historical polling. Your choices can change them and affect later options.' },
+    { view: 'intel', title: '6. Networks', text: 'Fund community reporting to strengthen information and organizing or relief capacity; sharing information supports trust and political influence. These are modeled civic networks, not omniscient intelligence or covert operations.' },
+    { view: 'diplomacy', title: '7. Regional Contacts', text: 'Choose a regional contact for a modeled political delegation, or convene an intercommunal civic meeting. Actions change a contact index or community trust, not sovereign diplomacy or guaranteed recognition.' },
+    { view: 'overview', title: '8. Events and time', text: 'Advance a day or month to move the campaign. Historical milestones are recorded on their documented dates. Choices attached to them and later consequences are simulations. Resolve a dispatch before advancing.' },
+    { view: 'overview', title: '9. Objectives and endings', text: 'At the August 1937 review, each perspective is assessed on support, organizing or relief, and intercommunal trust. Losing leadership continuity ends the campaign earlier. The closing summary records your choices and compares the campaign with the historical timeline; it does not claim to change history.' },
+    { view: 'overview', title: '10. The ten header stats', text: 'Funds are spendable; modeled local economy (GDP) and debt are context, not cash. Currency shows the unit. Modeled legitimacy, stability, and approval describe campaign conditions, not historical polling. Mandate response is a simplified model. Political standing measures leadership influence. Leadership strain is an abstract game meter. The victory check uses support, organization or relief, and trust—not every header stat. None of these meters is a historical measurement.' }
+];
+let tutorialIndex = 0;
+
+function startTutorial() {
+    const firstRunGuide = document.getElementById('first-run-guide');
+    if (firstRunGuide) firstRunGuide.style.display = 'none';
+    tutorialIndex = 0;
+    renderTutorialStep();
+    const modal = document.getElementById('tutorial-modal');
+    if (modal) modal.style.display = 'flex';
+}
+
+function renderTutorialStep() {
+    const step = tutorialSteps[tutorialIndex];
+    const box = document.getElementById('tutorial-step');
+    if (box && step) box.innerHTML = `<h3 style="color:var(--accent-blue);margin-bottom:8px;">${step.title}</h3><p>${step.text}</p>`;
+    if (step?.view) switchMainView(step.view);
+}
+
+function advanceTutorial(delta) {
+    tutorialIndex = Math.max(0, Math.min(tutorialSteps.length - 1, tutorialIndex + delta));
+    renderTutorialStep();
+}
+
+function closeTutorial() {
+    const modal = document.getElementById('tutorial-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+const SCENARIO_DETAILS = {
+    '1936-strike': 'Historical opening, 25 April 1936: support 48; Arab mobilization 35 (Jewish security 35); funds P£5.0M; Mandate response 45; stability 48; trust 35. Campaign values are modeled.',
+    stable: 'Alternate-history: support 58; Arab mobilization 18 (Jewish security 42); funds P£6.0M; Mandate response 35; stability 65; trust 45. Jewish relief starts at 8.',
+    crisis: 'Alternate-history: support 42; Arab mobilization 48 (Jewish security 28); funds P£4.5M; Mandate response 55; stability 40; trust 25.',
+    revolution: 'Alternate-history: support 36; Arab mobilization 68 (Jewish security 25); funds P£4.0M; Mandate response 65; stability 32; trust 25.',
+    military: 'Alternate-history: support 45; Arab mobilization 28 (Jewish security 30); funds P£4.5M; Mandate response 68; stability 52; trust 35.'
+};
+
+const DIFFICULTY_DETAILS = {
+    Story: 'Story: costs ×0.80; modeled gains ×1.20; event penalties routed through the difficulty helper ×0.75.',
+    Normal: 'Normal: costs, gains, and routed event penalties ×1.00.',
+    Hard: 'Hard: costs ×1.15; modeled gains ×0.90; event penalties routed through the difficulty helper ×1.15.',
+    Brutal: 'Brutal: costs ×1.35; modeled gains ×0.75; event penalties routed through the difficulty helper ×1.35.'
+};
+
+function updateScenarioDescription() {
+    const value = document.getElementById('ng-scenario')?.value || '1936-strike';
+    const node = document.getElementById('scenario-description-text');
+    if (node) node.textContent = SCENARIO_DETAILS[value] || SCENARIO_DETAILS['1936-strike'];
+}
+
+function attachScenarioAndDifficultyHelp() {
+    const scenario = document.getElementById('ng-scenario');
+    const difficulty = document.getElementById('ng-difficulty');
+    if (scenario && !scenario.dataset.helpBound) {
+        scenario.addEventListener('change', updateScenarioDescription);
+        scenario.dataset.helpBound = 'true';
+    }
+    if (difficulty && !difficulty.dataset.helpBound) {
+        difficulty.addEventListener('change', showDifficultyHelp);
+        difficulty.dataset.helpBound = 'true';
+    }
+}
+
+function showDifficultyHelp() {
+    const value = document.getElementById('ng-difficulty')?.value || 'Normal';
+    const node = document.getElementById('difficulty-description');
+    if (node) node.textContent = DIFFICULTY_DETAILS[value] || DIFFICULTY_DETAILS.Normal;
+}
+
+function showFirstRunGuide() {
+    const node = document.getElementById('first-run-guide');
+    const campaignStarted = game.theme?.id === 'palestine-1936' && Boolean(game.theme.campaignStartedAt);
+    if (node) node.style.display = campaignStarted ? 'none' : 'block';
+}
+
+function closeCampaignEnding() {
+    const modal = document.getElementById('campaign-ending');
+    if (modal) modal.style.display = 'none';
+}
+
+function showCampaignEnding(reason = 'Campaign review date reached') {
+    if (!game.history) game.history = { timeline: [], legacyPoints: 0, events: [] };
+    const alternateHistory = Boolean(
+        game.theme?.alternateHistoryOutcome ||
+        game.theme?.alternateHistoryDivergence ||
+        (game.theme?.id === 'palestine-1936' && game.realm?.scenario !== '1936-strike')
+    );
+    const eventChoices = (game.history.events || []).map(entry => ({ date: entry.date, title: entry.title, choiceText: entry.choiceText }));
+    const otherChoices = (game.history.playerActions || [])
+        .filter(entry => !String(entry.title || '').startsWith('Event: '))
+        .map(entry => ({ date: entry.date, title: entry.title, choiceText: entry.choiceText }));
+    game.history.campaignEnding ||= {
+        reason,
+        date: game.date instanceof Date ? game.date.toISOString() : String(game.date),
+        months: Number(game.totalMonthsPassed) || 0,
+        perspective: game.theme?.playerCommunity || 'arab-higher-committee',
+        endingType: alternateHistory ? 'Alternate-history outcome' : 'Historical comparison',
+        decisions: eventChoices.concat(otherChoices).sort((a, b) => new Date(a.date) - new Date(b.date)),
+        historicalComparison: alternateHistory
+            ? 'The documented record remains unchanged. This campaign uses an alternate-history starting situation or a player-created divergence.'
+            : 'The documented record remains unchanged. This campaign records simulated choices alongside the historical timeline.'
+    };
+    const summary = game.history.campaignEnding;
+    const currentTimeline = game.history.timeline || [];
+    if (!currentTimeline.some(item => item.title === 'Campaign comparison review')) {
+        currentTimeline.push({ date: game.date.toISOString(), title: 'Campaign comparison review', type: 'game structure', note: 'The campaign ended at its scheduled review date; this is not a historical event.' });
+        game.history.timeline = currentTimeline;
+    }
+    const title = document.getElementById('ending-title');
+    const body = document.getElementById('ending-summary');
+    const jewish = game.theme?.playerCommunity === 'jewish-agency';
+    const support = Number(jewish ? game.theme.jewishCampaign?.support : game.revolution?.popularSupport) || 0;
+    const organization = Number(jewish ? game.theme.jewishCampaign?.relief : game.revolution?.organization) || 0;
+    const trust = Number(game.theme?.communityRelations) || 0;
+    const organizationForObjective = organization;
+    const objective = game.theme?.campaignResult || (support >= 45 && organizationForObjective >= 35 && trust >= 30 ? 'Objectives maintained' : 'Objectives not maintained');
+    const regional = game.history.regionalActions || [];
+    const network = game.history.networkActions || [];
+    const pendingConsequences = game.theme?.campaignConsequences || [];
+    if (title) title.textContent = `${summary.endingType}: ${jewish ? 'Jewish Agency community campaign' : 'Arab Higher Committee political campaign'}`;
+    const organizationLabel = jewish ? 'community relief' : 'political organization';
+    if (body) body.innerHTML = `
+        <p><strong>End:</strong> <span>${reason}</span> • <span>${typeof formatLocaleDate === 'function' ? formatLocaleDate(game.date) : game.date.toLocaleDateString('en-GB')}</span> • <span>${summary.months} months</span></p>
+        <p><strong>Starting situation:</strong> <span>${game.realm?.difficulty || 'Normal'}</span> difficulty. <span>${game.theme?.scenarioDescription || 'Historical opening.'}</span></p>
+        <p><strong>Outcome:</strong> <span>${objective}</span>. <span>Success requires support</span> 45+, <span>${organizationLabel}</span> 35+, <span>and intercommunal trust</span> 30+. <span>Recorded:</span> support ${support}/100; ${organizationLabel} ${organization}/100; trust ${trust}/100. <span>This is a modeled game objective, not an assessment of historical legitimacy or community welfare.</span></p>
+        <p>${jewish ? 'Perspective: sustain community services, labor organization, political representation, and community security under Mandate rule.' : 'Perspective: sustain political representation, local organization, and community support under Mandate rule.'}</p>
+        <p>${summary.historicalComparison}</p>
+        <p><strong>Historical comparison:</strong> <span>The general strike began 19 April 1936; the Arab Higher Committee formed 25 April. The Peel Commission arrived on 11 November 1936; its report was published 7 July 1937. Later choices and outcomes shown here are simulated.</span></p>
+        <h3 style="margin:10px 0 5px;color:var(--accent-blue);">Recorded decisions</h3>
+        ${summary.decisions.length ? `<ol>${summary.decisions.map(item => `<li>${item.date ? `<span>${typeof formatLocaleDate === 'function' ? formatLocaleDate(item.date) : new Date(item.date).toLocaleDateString('en-GB')} — </span>` : ''}<strong>${item.title}</strong>: ${item.choiceText}</li>`).join('')}</ol>` : '<p>No player decisions were recorded.</p>'}
+        <p><strong>Regional contacts:</strong> ${regional.map(item => item.action).join('; ') || 'None recorded.'}</p>
+        <p><strong>Network initiatives:</strong> ${network.map(item => item.action).join('; ') || 'None recorded.'}</p>
+        <p><strong>Unresolved delayed effects:</strong> <span>${pendingConsequences.length ? pendingConsequences.length + ' modeled follow-up effect(s) had not yet matured at the review date.' : 'No delayed effects remain pending.'}</span></p>`;
+    const modal = document.getElementById('campaign-ending');
+    if (modal) modal.style.display = 'flex';
+}
+
+function recordPalestineHistoricalMilestone(id, title, date, note, type = 'historical milestone') {
+    game.history ||= { timeline: [], events: [], legacyPoints: 0, milestones: {} };
+    game.history.milestones ||= {};
+    if (game.history.milestones[id]) return;
+    const isoDate = date.toISOString();
+    game.history.milestones[id] = { status: type, date: isoDate };
+    game.history.timeline ||= [];
+    game.history.timeline.push({ date: isoDate, title, type, note });
+    game.history.timeline.sort((a, b) => new Date(a.date) - new Date(b.date));
+}
+
+function initializePalestineHistoricalTimeline() {
+    if (game.theme?.id !== 'palestine-1936') return;
+    const jewish = game.theme.playerCommunity === 'jewish-agency';
+    recordPalestineHistoricalMilestone(
+        jewish ? 'strike-context-1936' : 'general-strike-1936',
+        jewish ? 'General strike begins (historical context)' : 'Palestinian Arab general strike begins',
+        new Date(1936, 3, 19),
+        jewish
+            ? 'The general strike began on 19 April 1936. This is historical context; no player choice is implied.'
+            : 'Documented historical date; the campaign opens after the strike began, so no player choice is implied.',
+        jewish ? 'historical context' : 'historical baseline'
+    );
+    recordPalestineHistoricalMilestone(
+        jewish ? 'arab-higher-committee-context-1936' : 'arab-higher-committee-1936',
+        jewish ? 'Arab Higher Committee formed (historical context)' : 'Arab Higher Committee formed',
+        new Date(1936, 3, 25),
+        'The Arab Higher Committee formed on 25 April 1936 to coordinate political activity during the strike; it was not a sovereign government.',
+        jewish ? 'historical context' : 'historical baseline'
+    );
+}
+
+function processPalestineHistoricalTimeline() {
+    if (game.theme?.id !== 'palestine-1936') return;
+    initializePalestineHistoricalTimeline();
+    const previousDate = game.theme.lastTimelineDate
+        ? new Date(game.theme.lastTimelineDate)
+        : new Date(game.theme.campaignStartedAt || game.date);
+    const crossedDate = (targetYear, targetMonth, targetDay) => {
+        const target = new Date(targetYear, targetMonth - 1, targetDay);
+        return previousDate < target && game.date >= target;
+    };
+    if (crossedDate(1937, 1, 24) && !game.history?.milestones?.['peel-inquiry-closes-1937']) {
+        recordPalestineHistoricalMilestone(
+            'peel-inquiry-closes-1937',
+            'Peel Commission inquiry concludes',
+            new Date(1937, 0, 24),
+            'The Commission completed its inquiry on 24 January 1937. This is a historical milestone; no player choice is implied.'
+        );
+    }
+    if (crossedDate(1936, 4, 19) && !game.history?.milestones?.['general-strike-1936']) {
+        game.history ||= { timeline: [], events: [], legacyPoints: 0, milestones: {} };
+        game.history.milestones ||= {};
+        game.history.milestones['general-strike-1936'] = { status: 'historical baseline', date: game.date.toISOString() };
+        game.history.timeline ||= [];
+        game.history.timeline.push({ date: game.date.toISOString(), title: 'Palestinian Arab general strike begins', type: 'historical milestone', note: 'Documented historical date; no player choice is implied.' });
+        game.monthActions ||= [];
+        game.monthActions.push({ headline: 'GENERAL STRIKE BEGINS', lead: 'A general strike begins on 19 April 1936. This dated item is a historical baseline; subsequent campaign reports are simulated.' });
+        game.aiDirector ||= {};
+        game.aiDirector.eventQueue ||= [];
+        if (game.media?.stateOutlet) game.media.stateOutlet.sideStories = [{ headline: 'General Strike Begins', lead: 'A general strike begins on 19 April 1936. This dated item is a historical baseline; subsequent campaign reports are simulated.' }];
+    }
+    if (crossedDate(1936, 4, 19) && game.theme.playerCommunity === 'jewish-agency' && !game.history?.milestones?.['strike-context-1936']) {
+        game.history ||= { timeline: [], events: [], legacyPoints: 0, milestones: {} };
+        game.history.milestones ||= {};
+        game.history.milestones['strike-context-1936'] = { status: 'historical context', date: game.date.toISOString() };
+        game.history.timeline ||= [];
+        game.history.timeline.push({ date: game.date.toISOString(), title: 'General strike begins (historical context)', type: 'historical milestone', note: 'The general strike began on 19 April 1936. This is historical context for the Jewish Agency perspective; no player choice is implied.' });
+    }
+    if (crossedDate(1936, 4, 25) && game.theme.playerCommunity === 'arab-higher-committee' && !game.history?.milestones?.['arab-higher-committee-1936']) {
+        game.history ||= { timeline: [], events: [], legacyPoints: 0, milestones: {} };
+        game.history.milestones ||= {};
+        game.history.milestones['arab-higher-committee-1936'] = { status: 'historical baseline', date: game.date.toISOString() };
+        game.history.timeline ||= [];
+        game.history.timeline.push({ date: game.date.toISOString(), title: 'Arab Higher Committee formed', type: 'historical milestone', note: 'Formed on 25 April 1936. The movement coordinated political activity during the strike; it was not a sovereign government.' });
+    }
+    if (crossedDate(1936, 4, 25) && game.theme.playerCommunity === 'jewish-agency' && !game.history?.milestones?.['arab-higher-committee-context-1936']) {
+        game.history ||= { timeline: [], events: [], legacyPoints: 0, milestones: {} };
+        game.history.milestones ||= {};
+        game.history.milestones['arab-higher-committee-context-1936'] = { status: 'historical context', date: game.date.toISOString() };
+        game.history.timeline ||= [];
+        game.history.timeline.push({ date: game.date.toISOString(), title: 'Arab Higher Committee formed (historical context)', type: 'historical milestone', note: 'The Arab Higher Committee formed on 25 April 1936. This is historical context for the Jewish Agency perspective; no player choice is implied.' });
+    }
+    if (crossedDate(1936, 11, 11) && !game.history?.milestones?.['peel-commission-1936']) {
+        const milestoneDate = new Date(1936, 10, 11);
+        recordPalestineHistoricalMilestone('peel-commission-1936', 'Peel Commission begins its inquiry', milestoneDate, 'The Royal Commission arrived on 11 November 1936. Its first session was held on 12 November; player choices are simulated.');
+        game.aiDirector ||= {};
+        game.aiDirector.eventQueue ||= [];
+        if (game.theme.playerCommunity === 'arab-higher-committee') {
+            const event = { id: 'peel-commission-1936-choice', category: 'Historical date • simulated response', severity: 'Context', title: 'Peel Commission begins its inquiry', desc: 'The Royal Commission chaired by Lord Peel arrived on 11 November 1936 and held its first session the next day. The inquiry is historical; choices below are simulated responses, not a claim about what either organization did.', choices: [
+                { text: 'Prepare a documented political submission', consequenceText: 'Modeled: improve political influence; cost committee funds.', act: () => { game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + applyDifficultyGain(3)); game.realm.treasury = Math.max(0, game.realm.treasury - applyDifficultyCost(0.2)); } },
+                { text: 'Prioritize local organizing while the inquiry proceeds', consequenceText: 'Modeled: increase organization; no claim about the historical committee response.', act: () => { game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + applyDifficultyGain(3)); } }
+            ] };
+            if (!game.activeEvent && !game.aiDirector.eventQueue.length) triggerEventModal(event);
+            else game.aiDirector.eventQueue.push(event);
+        }
+    }
+    if (crossedDate(1937, 7, 7) && !game.history?.milestones?.['peel-report-1937']) {
+        recordPalestineHistoricalMilestone('peel-report-1937', 'Peel Commission report published', new Date(1937, 6, 7), 'The report was published 7 July 1937. The report and its recommendations are historical; campaign responses are simulated.');
+        game.monthActions ||= [];
+        game.monthActions.push({ headline: 'PEEL COMMISSION REPORT PUBLISHED', lead: 'The Royal Commission report is published on 7 July 1937. Its recommendations belong to the historical record; reactions in this campaign are simulated.' });
+        game.aiDirector ||= {};
+        game.aiDirector.eventQueue ||= [];
+        if (game.theme.playerCommunity === 'arab-higher-committee') {
+            const event = { id: 'peel-report-1937-choice', category: 'Historical date • simulated response', severity: 'Context', title: 'Peel Commission report published', desc: 'The report was published on 7 July 1937 and proposed partition. This is a historical milestone; the campaign response and consequences are simulated.', choices: [
+                { text: 'Prepare a civic response and consultation', consequenceText: 'Modeled: improve political capacity and trust through consultation.', act: () => { game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + applyDifficultyGain(3)); game.theme.communityRelations = Math.min(100, (Number(game.theme.communityRelations) || 35) + applyDifficultyGain(2)); } },
+                { text: 'Focus on local services while assessing the report', consequenceText: 'Modeled: improve organization.', act: () => { game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + applyDifficultyGain(3)); } }
+            ] };
+            if (!game.activeEvent && !game.aiDirector.eventQueue.length) triggerEventModal(event);
+            else game.aiDirector.eventQueue.push(event);
+        }
+    }
+    game.theme.lastTimelineDate = game.date.toISOString();
+}
+
+function processPalestineCampaignEnding() {
+    if (game.theme?.id !== 'palestine-1936' || game.theme.campaignEnded) return;
+    if (game.date < new Date(1937, 7, 25)) return;
+    if (game.activeEvent || (game.aiDirector?.eventQueue || []).length) return;
+    game.theme.campaignEnded = true;
+    game.gameOver = true;
+    const jewish = game.theme.playerCommunity === 'jewish-agency';
+    const support = Number(jewish ? game.theme.jewishCampaign?.support : game.revolution?.popularSupport) || 0;
+    const organization = Number(jewish ? game.theme.jewishCampaign?.relief : game.revolution?.organization) || 0;
+    const trust = Number(game.theme.communityRelations) || 0;
+    const completed = support >= 45 && organization >= 35 && trust >= 30;
+    game.theme.campaignResult = completed ? 'Objectives maintained' : 'Objectives not maintained';
+    game.gameOverReason = `${jewish ? 'Jewish Agency civic campaign' : 'Arab Higher Committee political campaign'}: ${game.theme.campaignResult} at the August 1937 review date`;
+    setSpeed(0);
+    showCampaignEnding(game.gameOverReason);
+}
+
+function fundCommunityReporting() {
+    const cost = applyDifficultyCost(0.1);
+    if (game.theme?.id !== 'palestine-1936') return;
+    if (game.realm.treasury < cost) {
+        log(`Community reporting requires ${formatCampaignMoney(cost)} in committee funds.`);
+        return;
+    }
+    const undoSnapshot = beginCampaignAction('funded community reporting');
+    game.realm.treasury -= cost;
+    game.intelligenceSystem.domestic = Math.min(100, (game.intelligenceSystem.domestic || 0) + applyDifficultyGain(5));
+    game.intelligenceSystem.foreign = Math.min(100, (game.intelligenceSystem.foreign || 0) + applyDifficultyGain(2));
+    if (game.theme.playerCommunity === 'jewish-agency') {
+        game.theme.jewishCampaign.relief = Math.min(100, (game.theme.jewishCampaign.relief || 0) + applyDifficultyGain(2));
+        game.theme.jewishCampaign.support = Math.min(100, (game.theme.jewishCampaign.support || 0) + applyDifficultyGain(1));
+    } else {
+        game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + applyDifficultyGain(2));
+    }
+    game.history ||= { events: [], timeline: [], legacyPoints: 0 };
+    game.history.networkActions ||= [];
+    game.history.networkActions.push({ date: game.date.toISOString(), action: 'Funded community reporting and regional communications' });
+    recordCampaignPlayerAction('Network initiative', 'Funded community reporting and regional communications');
+    log('Community reporting and regional communications receive modeled support.');
+    updateUI();
+    saveGame();
+    completeCampaignAction(undoSnapshot);
+}
+
+function recordCampaignPlayerAction(title, choiceText) {
+    if (game.theme?.id !== 'palestine-1936') return;
+    game.history ||= { events: [], timeline: [], legacyPoints: 0 };
+    game.history.playerActions ||= [];
+    game.history.playerActions.push({ date: game.date.toISOString(), title, choiceText });
+}
+
+function shareCommunityInformation() {
+    const cost = applyDifficultyCost(0.05);
+    if (game.theme?.id !== 'palestine-1936') return;
+    if (game.realm.treasury < cost) {
+        log(`Information sharing requires ${formatCampaignMoney(cost)} in committee funds.`);
+        return;
+    }
+    const undoSnapshot = beginCampaignAction('shared public information');
+    game.realm.treasury -= cost;
+    game.intelligenceSystem.counterIntel = Math.min(100, (game.intelligenceSystem.counterIntel || 0) + applyDifficultyGain(3));
+    game.theme.communityRelations = Math.min(100, (game.theme.communityRelations || 35) + applyDifficultyGain(2));
+    if (game.theme.playerCommunity === 'jewish-agency') {
+        game.theme.jewishCampaign.diplomacy = Math.min(100, (game.theme.jewishCampaign.diplomacy || 0) + applyDifficultyGain(1));
+    } else {
+        game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + applyDifficultyGain(1));
+    }
+    game.history ||= { events: [], timeline: [], legacyPoints: 0 };
+    game.history.networkActions ||= [];
+    game.history.networkActions.push({ date: game.date.toISOString(), action: 'Shared public information with community contacts' });
+    recordCampaignPlayerAction('Network initiative', 'Shared public information with community contacts');
+    log('Organizers share public information across community contacts; coordination and trust improve modestly.');
+    updateUI();
+    saveGame();
+    completeCampaignAction(undoSnapshot);
+}
+
 function switchMediaOutlet(outlet) {
     currentMediaOutlet = outlet;
     document.querySelectorAll('.media-tab-btn').forEach(b => b.classList.remove('active'));
@@ -23,6 +501,7 @@ function switchMediaOutlet(outlet) {
 }
 
 function updateUI() {
+    attachScenarioAndDifficultyHelp();
     if (typeof game.sanitizeState === 'function') game.sanitizeState();
     if (typeof syncColonizedPopulationsFromNation === 'function') syncColonizedPopulationsFromNation();
     if (typeof game.updateNationalPopulationMetrics === 'function') game.updateNationalPopulationMetrics();
@@ -30,6 +509,11 @@ function updateUI() {
     else delete document.body.dataset.theme;
     const bypassMonthButton = document.getElementById('btn-bypass-month');
     if (bypassMonthButton) bypassMonthButton.disabled = Boolean(game.activeEvent || game.gameOver);
+    const firstRunGuide = document.getElementById('first-run-guide');
+    if (firstRunGuide) {
+        const campaignStarted = game.theme?.id === 'palestine-1936' && Boolean(game.theme.campaignStartedAt);
+        firstRunGuide.style.display = campaignStarted ? 'none' : 'block';
+    }
     if (game.theme?.id === "palestine-1936") {
         game.theme.playerCommunity ||= "arab-higher-committee";
         const communityRelations = Number(game.theme.communityRelations);
@@ -39,6 +523,7 @@ function updateUI() {
         game.theme.playerConduct ||= { score: 0, label: "Peaceful professional", actions: [] };
         game.theme.roleplayEventState ||= { nextAtMonth: 2, sequence: 0 };
     }
+    renderCampaignObjectiveCard();
     setSafeText('game-title', game.theme?.id === "palestine-1936" ? 'PALESTINE 1936' : 'DYNASTY & STATE');
     setSafeText('game-subtitle', game.theme?.id === "palestine-1936"
         ? (game.theme.playerCommunity === "jewish-agency"
@@ -50,9 +535,10 @@ function updateUI() {
                 : 'THE GENERAL STRIKE • UNDER THE BRITISH MANDATE')
         : 'A GENERATIONAL STATE SIMULATOR');
     if (game.theme?.id === "palestine-1936") {
-        setSafeText('historical-setting-note', game.theme.alternateHistoryOutcome
+        const scenarioNote = game.theme.alternateHistoryOutcome
             ? game.theme.historicalNote
-            : game.theme.alternateHistoryDivergence || game.theme.historicalNote);
+            : game.theme.alternateHistoryDivergence || game.theme.historicalNote;
+        setSafeText('historical-setting-note', `${scenarioNote} Documented history ends where the campaign's simulated choices begin; modeled scores and outcomes are not historical measurements.`);
     }
 
     // Sanitize any non-finite numeric state
@@ -90,6 +576,8 @@ function updateUI() {
     setSafeText('campaign-other-parties', jewishCampaign
         ? `Community councils and labor groups: ${Math.round(100 - leadSupport)}%`
         : `Other political organizations: ${Math.round(100 - leadSupport)}%`);
+    const supportMetricLabel = document.getElementById('campaign-lead-party');
+    if (supportMetricLabel) supportMetricLabel.textContent = `${jewishCampaign ? 'Jewish Agency' : 'Arab Higher Committee'} (modeled support): ${Math.round(leadSupport)}%`;
     setSafeText('campaign-actions-title', jewishCampaign ? 'Jewish Community Council & Political Conduct' : 'Political Movement & Campaign Conduct');
     setSafeText('dynasty-view-title', jewishCampaign ? 'JEWISH AGENCY — COMMUNITY COUNCIL' : 'ARAB HIGHER COMMITTEE — LEADERSHIP NETWORK');
     setSafeText('succession-dashboard-title', jewishCampaign ? 'Agency Leadership & Community Organization' : 'Leadership Continuity & Political Skills');
@@ -113,16 +601,19 @@ function updateUI() {
         ? "P£ at sterling parity"
         : `1 KR = $${(game.currency?.usdExchange ?? 0.25).toFixed(2)}`);
     setSafeText('stat-legitimacy', `${jewishCampaign ? game.dynasty?.influence ?? 54 : game.realm?.legitimacy ?? 0}%`);
-    setSafeText('stat-legitimacy-label', jewishCampaign ? 'AGENCY INFLUENCE' : 'MOVEMENT LEGITIMACY');
+    setSafeText('stat-legitimacy-label', game.theme?.id === "palestine-1936" ? (jewishCampaign ? 'AGENCY INFLUENCE (MODELED)' : 'MOVEMENT LEGITIMACY (MODELED)') : 'LEGITIMACY');
     setSafeText('stat-stability', `${(game.realm?.stability ?? 0).toFixed(0)}%`);
+    setSafeText('stat-stability-label', game.theme?.id === "palestine-1936" ? 'COMMUNITY CONDITIONS (MODELED)' : 'LOCAL STABILITY');
     setSafeText('stat-approval', `${jewishCampaign ? game.theme.jewishCampaign?.support ?? 48 : game.realm?.approval ?? 0}%`);
-    setSafeText('stat-approval-label', jewishCampaign ? 'COMMUNITY APPROVAL' : 'APPROVAL');
+    setSafeText('stat-approval-label', game.theme?.id === "palestine-1936" ? (jewishCampaign ? 'COMMUNITY SUPPORT (MODELED)' : 'MOVEMENT SUPPORT (MODELED)') : 'APPROVAL');
     setSafeText('stat-coup', `${game.theme?.id === "palestine-1936"
         ? (game.revolution?.governmentResponse ?? 45).toFixed(0)
         : (game.military?.coupRisk ?? 8).toFixed(0)}%`);
-    setSafeText('stat-coup-label', game.theme?.alternateHistoryOutcome ? 'TRANSITION PRESSURE' : 'MANDATE PRESSURE');
+    setSafeText('stat-coup-label', game.theme?.id === "palestine-1936" ? (game.theme?.alternateHistoryOutcome ? 'TRANSITION PRESSURE (MODELED)' : 'MODELED MANDATE RESPONSE') : 'COUP RISK');
     setSafeText('stat-prestige', `${game.realm?.prestige ?? 0}`);
     setSafeText('stat-stress', `${game.realm?.stress ?? 0}/100`);
+    const stressLabel = document.querySelector('#stat-stress')?.previousElementSibling;
+    if (stressLabel) stressLabel.textContent = game.theme?.id === "palestine-1936" ? 'LEADERSHIP STRAIN (MODELED)' : 'LEADERSHIP STRAIN';
 
     setSafeText('dash-parliament', `${game.theme?.id === "palestine-1936" ? game.dynasty?.influence ?? 54 : game.politics?.parliamentSupport ?? 54}%`);
     setSafeText('dash-parliament-label', jewishCampaign ? 'AGENCY INFLUENCE' : 'POLITICAL INFLUENCE');
@@ -139,7 +630,7 @@ function updateUI() {
     setSafeText('dash-corruption', jewishCampaign
         ? `${game.theme.jewishCampaign?.relief ?? 0}%`
         : `${game.theme?.id === "palestine-1936" ? game.realm?.unemployment ?? 12 : game.corruptionSystem?.corruption ?? 28}%`);
-    setSafeText('dash-public-label', jewishCampaign ? 'JEWISH COMMUNITY SUPPORT' : 'PUBLIC CONFIDENCE');
+    setSafeText('dash-public-label', game.theme?.id === 'palestine-1936' ? (jewishCampaign ? 'JEWISH COMMUNITY SUPPORT (MODELED)' : 'MOVEMENT SUPPORT (MODELED)') : 'PUBLIC CONFIDENCE');
     setSafeText('dash-support-label', jewishCampaign ? 'Intercommunal trust' : 'Movement support');
     setSafeText('dash-corruption-label', jewishCampaign ? 'Civic relief' : 'Economic strain');
     setSafeText('dash-legitimacy-label', jewishCampaign ? 'COMMUNITY PROTECTION' : 'MOVEMENT LEGITIMACY');
@@ -177,6 +668,7 @@ function updateUI() {
     renderGenerationalTimeline();
     renderSuccessionDashboard();
     renderIntelligenceDashboard();
+    renderRegionalContactActions();
     renderLegacyHistory();
     renderRevolutionDashboard();
     publishNewspaper();
@@ -190,7 +682,7 @@ function renderCourt() {
     list.innerHTML = "";
     const jewishCampaign = game.theme?.playerCommunity === "jewish-agency";
     const filtered = game.characters.filter(c =>
-        c.type === game.currentTab &&
+        (c.type === game.currentTab || (game.currentTab === "cabinet" && c.type === "political")) &&
         !game.isCharacterDeceased(c) &&
         (!jewishCampaign || game.currentTab !== "family" || c.houseId === "house_jewish_agency")
     );
@@ -253,7 +745,7 @@ function renderBudgetLedger() {
                 <div>Monthly receipts <strong>${formatCampaignMoney(rev.total)}</strong></div>
                 <div>Monthly outlays <strong>${formatCampaignMoney(exp.total)}</strong></div>
                 <div>Monthly balance <strong>${formatCampaignMoney(net)}</strong></div>
-                <div>Outstanding liabilities <strong>${formatCampaignMoney(game.budget.sovereignDebt)}</strong></div>
+                <div>Modeled liabilities <strong>${formatCampaignMoney(game.budget.sovereignDebt)}</strong></div>
                 <div>Community works receipts <strong>${formatCampaignMoney(communityWorksReturn)}/month</strong></div>
                 <div>Community works maintenance <strong>${formatCampaignMoney(communityWorksMaintenance)}/month</strong></div>
             </div>
@@ -667,6 +1159,23 @@ function renderDiplomacyPowers() {
     const grid = document.getElementById('foreign-powers-grid');
     if (!grid) return;
     grid.innerHTML = "";
+    if (game.theme?.id === 'palestine-1936') {
+        game.theme.regionalContacts ||= [
+            { id: 'transjordan', name: 'Transjordan', relationship: 25 },
+            { id: 'egypt', name: 'Egypt', relationship: 25 },
+            { id: 'syria', name: 'Syria', relationship: 25 },
+            { id: 'lebanon', name: 'Lebanon', relationship: 25 }
+        ];
+        grid.innerHTML = game.theme.regionalContacts.map(contact => `
+            <div class="dash-card">
+                <h4 style="color:white;">${contact.name}</h4>
+                <p style="font-size:0.75rem;color:var(--text-muted);">Relationship index (modeled): <strong>${contact.relationship}/100</strong></p>
+                <p style="font-size:0.72rem;color:var(--text-muted);">A campaign contact channel, not a record of a historical meeting or a claim of diplomatic recognition.</p>
+                <button class="action-btn" style="width:100%;text-align:center;" onclick="makeRegionalContact('delegation', '${contact.id}')">Send political delegation (P£0.10M)</button>
+            </div>
+        `).join('');
+        return;
+    }
     game.diplomacy.powers.forEach(p => {
         let color = p.relations >= 50 ? 'var(--success)' : (p.relations <= 0 ? 'var(--danger)' : 'var(--accent-gold)');
         const status = p.war ? 'WAR' : (p.embargo ? 'SANCTIONS' : (p.boycotted ? 'BOYCOTT' : (p.economicAgreement ? 'TRADE PACT' : 'NORMAL')));
@@ -696,6 +1205,74 @@ function renderDiplomacyPowers() {
             </div>
         `;
     });
+}
+
+function renderRegionalContactActions() {
+    const container = document.getElementById('regional-contact-actions');
+    if (!container) return;
+    const jewish = game.theme?.playerCommunity === 'jewish-agency';
+    const relations = Number(game.theme?.communityRelations) || 35;
+    const recorded = (game.history?.regionalActions || []).length;
+    container.innerHTML = `
+        <div class="dash-card"><h4>Delegation record</h4><p>Modeled intercommunal trust: ${relations}%</p><p>Recorded regional contacts: ${recorded}</p></div>
+        <div class="dash-card"><h4>Intercommunal meeting</h4><p>Spend P£0.10M to convene a civic meeting focused on practical cooperation.</p><button class="action-btn" onclick="makeRegionalContact('meeting')">${jewish ? 'Convene a community meeting' : 'Convene a civic meeting'}</button></div>`;
+}
+
+function makeRegionalContact(kind, contactId) {
+    const cost = applyDifficultyCost(0.1);
+    if (game.theme?.id !== 'palestine-1936') return;
+    if (kind === 'delegation' && !game.theme.regionalContacts?.some(contact => contact.id === contactId)) {
+        log('The delegation could not be sent: choose a listed regional contact.');
+        return;
+    }
+    if (Number(game.realm.treasury) < cost) {
+        log(`The regional initiative requires ${formatCampaignMoney(cost)} in committee funds.`);
+        return;
+    }
+    if (kind !== 'meeting' && kind !== 'delegation') {
+        log('The regional initiative could not be applied: choose a delegation or civic meeting.');
+        return;
+    }
+    const contact = kind === 'delegation'
+        ? game.theme.regionalContacts.find(item => item.id === contactId)
+        : null;
+    const undoSnapshot = beginCampaignAction(
+        kind === 'meeting' ? 'convened an intercommunal civic meeting' : `sent a delegation to ${contact.name}`
+    );
+    game.realm.treasury -= cost;
+    game.history ||= { events: [], timeline: [], legacyPoints: 0 };
+    game.history.regionalActions ||= [];
+    if (kind === 'meeting') {
+        game.theme.communityRelations = Math.min(100, (Number(game.theme.communityRelations) || 35) + applyDifficultyGain(4));
+        game.history.regionalActions.push({ date: game.date.toISOString(), action: 'Convened an intercommunal civic meeting' });
+        recordCampaignPlayerAction('Regional contact', 'Convened an intercommunal civic meeting');
+        log('A modeled civic meeting improves intercommunal contact; no historical outcome is implied.');
+    } else if (kind === 'delegation') {
+        contact.relationship = Math.min(100, (Number(contact.relationship) || 0) + applyDifficultyGain(4));
+        game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + applyDifficultyGain(2));
+        const action = `Sent a modeled political delegation to ${contact.name}`;
+        game.history.regionalActions.push({ date: game.date.toISOString(), action });
+        recordCampaignPlayerAction('Regional contact', action);
+        log(`The delegation to ${contact.name} is recorded as a campaign initiative; no recognition or historical meeting is implied.`);
+    }
+    updateUI();
+    saveGame();
+    completeCampaignAction(undoSnapshot);
+}
+
+function applyDifficultyCost(cost) {
+    const multiplier = game.theme?.id === 'palestine-1936' ? Number(game.difficultyRules?.costMultiplier) || 1 : 1;
+    return Number(cost) * multiplier;
+}
+
+function applyDifficultyGain(gain) {
+    const multiplier = game.theme?.id === 'palestine-1936' ? Number(game.difficultyRules?.gainMultiplier) || 1 : 1;
+    return Number(gain) * multiplier;
+}
+
+function applyDifficultyPenalty(penalty) {
+    const multiplier = game.theme?.id === 'palestine-1936' ? Number(game.difficultyRules?.eventPenaltyMultiplier) || 1 : 1;
+    return Number(penalty) * multiplier;
 }
 
 function renderCompetingHouses() {
@@ -884,18 +1461,37 @@ function renderDynastyTreeVisualizer() {
 function renderGenerationalTimeline() {
     const container = document.getElementById('generational-timeline-container');
     if (!container) return;
-    container.innerHTML = game.generationalTimeline.map(t => `
-        <div><strong style="color:var(--accent-blue)">[${t.year}]</strong> ${t.text}</div>
-    `).join('');
+    const historicalEvents = game.history?.timeline || [];
+    if (game.theme?.id === 'palestine-1936') {
+        const items = historicalEvents.length ? historicalEvents : [
+            { date: new Date(1936, 3, 19).toISOString(), title: 'General strike begins', type: 'historical baseline', note: 'Documented historical date.' },
+            { date: new Date(1936, 3, 25).toISOString(), title: 'Arab Higher Committee formed', type: 'historical baseline', note: 'Formed 25 April 1936 to coordinate political activity; not a sovereign government.' },
+            { date: new Date(1936, 10, 11).toISOString(), title: 'Peel Commission arrives', type: 'historical milestone', note: 'Arrived 11 November 1936; first session 12 November.' },
+            { date: new Date(1937, 0, 24).toISOString(), title: 'Peel Commission inquiry concludes', type: 'historical milestone', note: 'The inquiry concluded 24 January 1937.' },
+            { date: new Date(1937, 6, 7).toISOString(), title: 'Peel Commission report published', type: 'historical milestone', note: 'Published 7 July 1937; campaign responses are simulated.' },
+            { date: new Date(1937, 7, 25).toISOString(), title: 'Campaign comparison review', type: 'game structure', note: 'End-of-campaign review date; this is not a historical event.' }
+        ];
+        container.innerHTML = items.map(item => `<div><strong style="color:var(--accent-blue)">[${typeof formatLocaleDate === 'function' ? formatLocaleDate(item.date) : new Date(item.date).toLocaleDateString('en-GB')}]</strong> ${item.title} <span style="color:var(--text-muted)">(${item.type})</span><div>${item.note || ''}</div></div>`).join('');
+        return;
+    }
+    container.innerHTML = (game.generationalTimeline || []).map(t => `<div><strong style="color:var(--accent-blue)">[${t.year}]</strong> ${t.text}</div>`).join('');
 }
 
 function selectProvince(id) {
     game.selectedProvinceId = id;
     if (typeof document !== 'undefined' && document.querySelectorAll) {
-        document.querySelectorAll('.province-path').forEach(p => p && p.classList && p.classList.remove('selected'));
+        document.querySelectorAll('.province-path').forEach(path => {
+            path.classList.remove('selected');
+            path.setAttribute('aria-pressed', 'false');
+            path.setAttribute('tabindex', '-1');
+        });
     }
     const activeSvg = typeof document !== 'undefined' && document.getElementById ? document.getElementById(`prov-${id}`) : null;
-    if (activeSvg && activeSvg.classList) activeSvg.classList.add('selected');
+    if (activeSvg && activeSvg.classList) {
+        activeSvg.classList.add('selected');
+        activeSvg.setAttribute('aria-pressed', 'true');
+        activeSvg.setAttribute('tabindex', '0');
+    }
 
     const p = game.provinces.find(x => x.id === id);
     if (!p) return;
@@ -920,9 +1516,10 @@ function selectProvince(id) {
     const historical = game.theme?.id === "palestine-1936";
     const gov = game.characters.find(c => c.id === p.governorId && !game.isCharacterDeceased(c));
 
+    const worksCost = historical ? applyDifficultyCost(PALESTINE_LOCAL_PUBLIC_WORKS_COST) : PALESTINE_LOCAL_PUBLIC_WORKS_COST;
     const investBtn = p.infra >= 100 ?
         `<button class="action-btn" disabled style="opacity:0.5;">🏗️ Max Infrastructure Reached</button>` :
-        `<button class="action-btn" onclick="provinceAction(${p.id}, 'invest')">🏗️ ${historical ? `Fund works in ${p.name} (P£${PALESTINE_LOCAL_PUBLIC_WORKS_COST.toFixed(1)}M)` : "Infrastructure Investment (-$0.3B, +Dev, -Unrest)"}</button>`;
+        `<button class="action-btn" onclick="provinceAction(${p.id}, 'invest')">🏗️ ${historical ? `Fund works in ${p.name} (P£${worksCost.toFixed(2)}M)` : "Infrastructure Investment (-$0.3B, +Dev, -Unrest)"}</button>`;
 
     const communityNetworkActive = historical ? p.hasCommunityNetwork : p.hasGarrison;
     const garrisonBtn = communityNetworkActive ?
@@ -944,6 +1541,7 @@ function selectProvince(id) {
                 <div>Unrest: <strong style="color:${p.unrest > 30 ? 'var(--danger)' : 'var(--success)'}">${p.unrest}%</strong></div>
                 ${historical ? `<div>Community organizing: <strong>${p.hasCommunityNetwork ? 'Active' : 'Not organized'}</strong></div>` : `<div>Separatism Risk: <strong style="color:${p.separatism > 30 ? 'var(--warning)' : 'var(--success)'}">${p.separatism}%</strong></div>
                 <div>Security: <strong>${p.hasGarrison ? 'Garrisoned' : 'Standard'}</strong></div>`}
+                ${historical ? `<div>Recent district reports: <strong>${(p.eventHistory || []).length}</strong></div>${(p.eventHistory || []).slice(-2).map(item => `<div style="grid-column:1/-1;color:var(--text-muted);">${item.date ? new Date(item.date).toLocaleDateString('en-GB') + ': ' : ''}${item.text || item.title || item.action || ''}</div>`).join('')}` : ''}
             </div>
         </div>
         <div style="display:flex; flex-direction:column; gap:6px;">
@@ -968,10 +1566,15 @@ function provinceAction(id, act) {
     }
 
     if (game.theme?.id === "palestine-1936") {
+        const worksCost = applyDifficultyCost(PALESTINE_LOCAL_PUBLIC_WORKS_COST);
+        let undoSnapshot = null;
         if (act === 'network') {
             if (p.hasCommunityNetwork) return;
+            undoSnapshot = beginCampaignAction(`organized a local committee in ${p.name}`);
             p.hasCommunityNetwork = true;
-            game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + 2);
+            recordDistrictAction(p, 'Local committee organized');
+            recordCampaignPlayerAction(`District action: ${p.name}`, 'Organized a local committee');
+            game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + applyDifficultyGain(2));
             p.actionTakenThisMonth = true;
             log(`Local organizers establish a community committee in ${p.name}.`);
         } else if (act === 'invest') {
@@ -979,24 +1582,32 @@ function provinceAction(id, act) {
                 log(`Local public works in ${p.name} cannot be funded: infrastructure is already at maximum.`);
                 return;
             }
-            if (game.realm.treasury < PALESTINE_LOCAL_PUBLIC_WORKS_COST) {
-                log(`Local public works in ${p.name} require P£${PALESTINE_LOCAL_PUBLIC_WORKS_COST.toFixed(1)}M in committee funds.`);
+            if (game.realm.treasury < worksCost) {
+                log(`Local public works in ${p.name} require P£${worksCost.toFixed(2)}M in committee funds.`);
                 return;
             }
-            game.realm.treasury -= PALESTINE_LOCAL_PUBLIC_WORKS_COST;
+            undoSnapshot = beginCampaignAction(`funded local public works in ${p.name}`);
+            game.realm.treasury -= worksCost;
+            recordDistrictAction(p, 'Public works funded');
+            recordCampaignPlayerAction(`District action: ${p.name}`, 'Funded local public works');
             p.dev = Math.min(100, p.dev + 4);
             p.infra = Math.min(100, p.infra + 6);
             p.unrest = Math.max(0, p.unrest - 5);
             p.actionTakenThisMonth = true;
             log(`Committee funds support local public works in ${p.name}.`);
         } else if (act === 'tax') {
-            game.revolution.popularSupport = Math.min(100, (game.revolution.popularSupport || 0) + 2);
+            undoSnapshot = beginCampaignAction(`held a political meeting in ${p.name}`);
+            game.revolution.popularSupport = Math.min(100, (game.revolution.popularSupport || 0) + applyDifficultyGain(2));
             p.loyalty = Math.min(100, p.loyalty + 2);
+            recordDistrictAction(p, 'Political meeting held');
+            recordCampaignPlayerAction(`District action: ${p.name}`, 'Held a political meeting');
             p.actionTakenThisMonth = true;
             log(`The committee holds a public political meeting in ${p.name}.`);
         }
         selectProvince(id);
         updateUI();
+        if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
+        if (typeof saveGame === 'function') saveGame();
         return;
     }
 
@@ -1025,6 +1636,11 @@ function provinceAction(id, act) {
 
     selectProvince(id);
     updateUI();
+}
+
+function recordDistrictAction(province, text) {
+    province.eventHistory ||= [];
+    province.eventHistory.push({ date: game.date.toISOString(), text, type: 'player action' });
 }
 
 function renderProjects() {
@@ -1129,8 +1745,15 @@ function renderFactions() {
     grid.innerHTML = "";
     const setupCost = game.config?.surveillanceSetupCost ?? 0.5;
     const monthlyCost = game.config?.surveillanceMonthlyCost ?? 0.1;
+    const campaignFactionNames = {
+        1: "Urban business and landowning families",
+        2: "Religious and civic leadership",
+        3: "Political reform advocates",
+        4: "Labor organizers and workers"
+    };
 
     game.factions.forEach(f => {
+        const factionName = game.theme?.id === "palestine-1936" ? (campaignFactionNames[f.id] || f.name) : f.name;
         let color = f.loyalty >= 60 ? 'var(--success)' : (f.loyalty <= 35 ? 'var(--danger)' : 'var(--accent-gold)');
         const cooldown = game.factionCooldowns?.[f.id]?.concession;
         const isConcessionOnCooldown = cooldown && (game.totalMonthsPassed - cooldown) < game.config.concessionCooldownMonths;
@@ -1146,7 +1769,7 @@ function renderFactions() {
         grid.innerHTML += `
             <div class="dash-card">
                 <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-                    <h4 style="color:white;">${f.name}</h4>
+                    <h4 style="color:white;">${factionName}</h4>
                     <span style="color:${color}; font-weight:bold; font-size:0.8rem;">${game.theme?.id === "palestine-1936" ? "Alignment" : "Loyalty"}: ${f.loyalty}%</span>
                 </div>
                 <p style="font-size:0.72rem; color:var(--text-muted); margin-bottom:6px;">Influence: ${f.power}%</p>
@@ -1237,10 +1860,33 @@ function renderSuccessionDashboard() {
     `;
 }
 
+function renderCampaignObjectiveCard() {
+    const container = document.getElementById('campaign-objective-card');
+    if (!container || game.theme?.id !== 'palestine-1936') return;
+    const jewish = game.theme.playerCommunity === 'jewish-agency';
+    const support = Number(jewish ? game.theme.jewishCampaign?.support : game.revolution?.popularSupport) || 0;
+    const organizing = Number(jewish ? game.theme.jewishCampaign?.relief : game.revolution?.organization) || 0;
+    const trust = Number(game.theme.communityRelations) || 0;
+    container.innerHTML = `<div class="historical-briefing"><strong>Campaign objective — modeled game conditions</strong><span>${jewish ? 'Jewish Agency: community support' : 'Arab Higher Committee: political support'} ${support}/100 (target 45), ${jewish ? 'community relief' : 'political organization'} ${organizing}/100 (target 35), intercommunal trust ${trust}/100 (target 30). Success: meet all three targets by 25 August 1937. Otherwise the campaign ends with objectives unmet. Early loss: no eligible leadership continuity candidate. These scores are gameplay indicators, not historical polling or a judgment about either community.</span></div>`;
+}
+
 function renderIntelligenceDashboard() {
+    setSafeText('network-reporting-value', `${game.intelligenceSystem?.domestic ?? 20}%`);
+    setSafeText('network-regional-value', `${game.intelligenceSystem?.foreign ?? 12}%`);
+    setSafeText('network-communications-value', `${game.intelligenceSystem?.communications ?? 18}%`);
+    setSafeText('network-safeguards-value', `${game.intelligenceSystem?.counterIntel ?? 8}%`);
+    const networkActions = document.getElementById('network-actions');
+    if (networkActions) networkActions.innerHTML = game.theme?.id === 'palestine-1936'
+        ? `<button class="action-btn" onclick="fundCommunityReporting()">Fund community reporting (P£0.10M)</button><button class="action-btn" onclick="shareCommunityInformation()">Share public information (P£0.05M)</button>`
+        : '';
     const wiretapsContainer = document.getElementById('wiretaps-container');
     if (wiretapsContainer) {
-        if (game.intelligenceSystem.activeWiretaps.size === 0) {
+        if (game.theme?.id === 'palestine-1936') {
+            const history = game.history?.networkActions || [];
+            wiretapsContainer.innerHTML = history.length
+                ? `<ul>${history.slice(-8).reverse().map(item => `<li>${new Date(item.date).toLocaleDateString('en-GB')}: ${item.action}</li>`).join('')}</ul>`
+                : `<span style="color:var(--text-muted)">No network initiatives recorded. Fund reporting or share public information to build local coordination.</span>`;
+        } else if (game.intelligenceSystem.activeWiretaps.size === 0) {
             wiretapsContainer.innerHTML = `<span style="color:var(--text-muted)">No active electronic wiretaps deployed.</span>`;
         } else {
             let html = '<ul style="margin-left:18px;">';
@@ -1283,7 +1929,7 @@ function renderIntelligenceDashboard() {
     if (casesContainer) {
         const cases = game.intelligenceSystem.cases || [];
         if (cases.length === 0) {
-            casesContainer.innerHTML = `<div class="dash-card"><span style="color:var(--text-muted)">No intelligence cases currently on file.</span></div>`;
+            casesContainer.innerHTML = `<div class="dash-card"><span style="color:var(--text-muted)">No political reports or inquiries are currently on file.</span></div>`;
         } else {
             casesContainer.innerHTML = cases.slice().reverse().map(c => {
                 const subject = game.characters.find(ch => ch.id === c.subjectId && !game.isCharacterDeceased(ch));
@@ -1689,6 +2335,7 @@ function hideTitleScreen() {
 }
 
 function showNewGameModal() {
+    if (game.theme?.id === 'palestine-1936') showFirstRunGuide();
     const m = document.getElementById('new-game-modal');
     if (m) m.style.display = 'flex';
 }

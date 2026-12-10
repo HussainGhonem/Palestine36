@@ -1,8 +1,8 @@
-/* saveSystem.js - Complete Serialization, Save/Load & Autosave Engine for Dynasty & State */
+/* saveSystem.js - Campaign serialization, save/load, and autosave engine */
 
 const SAVE_VERSION = 1;
-const AUTOSAVE_STORAGE_KEY = 'dynasty_state_autosave';
-const RECENT_SAVES_STORAGE_KEY = 'dynasty_state_recent_saves';
+const AUTOSAVE_STORAGE_KEY = 'palestine_1936_autosave';
+const RECENT_SAVES_STORAGE_KEY = 'palestine_1936_recent_saves';
 
 /**
  * Serializes the game state into a JSON-friendly object, handling Sets, Dates, and nested objects.
@@ -151,7 +151,7 @@ function createSaveContainer() {
     const ruler = typeof getRulerCharacter === 'function' ? getRulerCharacter() : (game.dynasty?.head || game.characters?.[0]);
     return {
         saveVersion: SAVE_VERSION,
-        gameName: "Dynasty & State",
+        gameName: "Palestine 1936",
         timestamp: new Date().toISOString(),
         metadata: {
             realmName: game.realm?.name || "Palestine",
@@ -266,6 +266,7 @@ function loadSaveContainer(saveData) {
     validateSave(migrated);
 
     const restoredGame = deserializeGameState(migrated.game);
+    if (typeof clearCampaignUndo === 'function') clearCampaignUndo();
     if (!restoredGame.theme?.id) restoredGame.theme = null;
     // Preserve methods on game instance while copying state properties
     Object.assign(window.game, restoredGame);

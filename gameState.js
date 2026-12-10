@@ -432,7 +432,7 @@ game.revolution = {
     crushed: false
 };
 
-// Estate Factions
+// Political and social constituencies
 game.factions = [
     { id: 1, name: "Industrial Oligarchs", loyalty: 72, power: 85, demands: "Low corporate tax & energy subsidies", underSurveillance: false },
     { id: 2, name: "Military High Command", loyalty: 88, power: 90, demands: "Increased defense procurement & border security", underSurveillance: false },
@@ -1569,11 +1569,11 @@ game.characters.forEach(character => {
 game.marriageProposals = [];
 game.betrothedCouples = [];
 
-// 100+ Year Generational History Timeline
+// Campaign chronicle
 game.generationalTimeline = [
-    { year: game.date.getFullYear() - 8, text: "House Vance established sovereign primogeniture law." },
-    { year: game.date.getFullYear() - 3, text: "Prince Alexander Vance celebrated diplomatic marriage." },
-    { year: game.date.getFullYear(), text: "Grand Duke Victor Vance initialized modern simulation graph." }
+    { year: game.date.getFullYear(), text: "The general strike began on 19 April; Palestinian Arab leaders formed the Arab Higher Committee later that month." },
+    { year: game.date.getFullYear(), text: "Local committees organized meetings, strike support, and community relief under British Mandate rule." },
+    { year: game.date.getFullYear(), text: "The campaign opens amid demands for political representation and an end to Mandate policies." }
 ];
 
 // Dynasty Reputation Database across generations
@@ -1601,7 +1601,7 @@ game.projects = [
         reward: () => { game.realm.gdp += 12.0; game.realm.prestige += 150; } }
 ];
 
-// Black Projects
+// Legacy non-campaign project data (not shown in the 1936 campaign)
 game.blackProjects = [
     { id: "oracle", name: "PROJECT ORACLE", cost: 5.0, progress: 0, active: false, desc: "Classified Predictive AI Surveillance Network. Neutralizes coup conspiracies before they form.", reward: () => { game.military.officerConspiracy = 0; } },
     { id: "aegis", name: "PROJECT AEGIS", cost: 6.5, progress: 0, active: false, desc: "Autonomous Strategic Missile Defense System. Grants immune status to foreign military coercion.", reward: () => { game.military.readiness += 50; } },
@@ -1879,7 +1879,7 @@ game.applyPalestine1936Scenario = function() {
         ["Dov Hoz", "Labor Zionist organizer", "Coordinate community defense and labor networks", 38]
     ];
     jewishLeaders.forEach(([name, role, ambitionGoal, age], index) => game.characters.push({
-        id: 13 + index, name, gender: index === 2 ? "Female" : "Male", culture: "Jewish Palestinian", religion: "Jewish",
+        id: 13 + index, name, gender: index === 1 || index === 2 ? "Female" : "Male", culture: "Jewish Palestinian", religion: "Jewish",
         houseId: "house_northreach", type: "political", role, age, health: 72 + index * 4, opinion: 46 + index * 4,
         ambition: 65 + index * 5, ambitionGoal, personalLoyalty: 0, dynasticLoyalty: 0, fear: 12,
         followers: 12000 + index * 4500, powerBase: index === 2 ? "Hadassah and welfare networks" : "Jewish Agency and labor networks",

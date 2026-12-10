@@ -163,6 +163,8 @@ function triggerEventModal(ev) {
 function resolveEventChoice(idx) {
 
     const event = game.activeEvent;
+    let undoSnapshot = null;
+    let resolvedSuccessfully = false;
 
     if (
         event &&
@@ -172,6 +174,9 @@ function resolveEventChoice(idx) {
 
         try {
 
+            undoSnapshot = typeof beginCampaignAction === 'function'
+                ? beginCampaignAction(`event choice: ${event.title}`)
+                : null;
             event.choices[idx].act();
 
             // Log resolved event into historical chronicle
@@ -182,13 +187,41 @@ function resolveEventChoice(idx) {
                 date: new Date(game.date),
                 title: event.title,
                 choiceText: event.choices[idx].text,
-                category: event.category || "Political"
+                category: event.category || "Political",
+                perspective: game.theme?.playerCommunity || null,
+                historicalStatus: String(event.category || '').toLowerCase().includes('historical') ? 'historical date; simulated choice' : 'simulated event'
             });
+            if (game.theme?.id === 'palestine-1936') {
+                game.history.playerActions ||= [];
+                game.history.playerActions.push({ date: new Date(game.date).toISOString(), title: `Event: ${event.title}`, choiceText: event.choices[idx].text });
+                if (event.provinceId != null) {
+                    const province = game.provinces?.find(item => String(item.id) === String(event.provinceId));
+                    if (province) {
+                        province.eventHistory ||= [];
+                        province.eventHistory.push({
+                            date: new Date(game.date).toISOString(),
+                            type: 'simulated event',
+                            text: `${event.title}: ${event.choices[idx].text}`
+                        });
+                    }
+                }
+            }
+            if (game.theme?.id === 'palestine-1936' && event.id && String(event.id).startsWith('palestine36_')) {
+                game.theme.campaignConsequences ||= [];
+                game.theme.campaignConsequences.push({
+                    dueMonth: (Number(game.totalMonthsPassed) || 0) + 2,
+                    eventId: event.id,
+                    choiceText: event.choices[idx].text,
+                    type: event.choices[idx].delayedEffectType ||
+                        (event.id.includes('clinic') || event.id.includes('school') ? 'services' : event.id.includes('market') ? 'trust' : 'organization')
+                });
+            }
 
             // Auto-generate newspaper reaction story
             if (typeof publishEventNewspaperStory === 'function') {
                 publishEventNewspaperStory(event, event.choices[idx]);
             }
+            resolvedSuccessfully = true;
 
         } catch (error) {
 
@@ -218,6 +251,21 @@ function resolveEventChoice(idx) {
 
     if (typeof updateUI === "function") {
         updateUI();
+    }
+    if (
+        game.theme?.id === 'palestine-1936' &&
+        game.date >= new Date(1937, 7, 25) &&
+        typeof processPalestineCampaignEnding === 'function'
+    ) {
+        const eventQueue = game.aiDirector?.eventQueue || [];
+        if (eventQueue.length && typeof triggerEventModal === 'function') {
+            triggerEventModal(eventQueue.shift());
+        } else {
+            processPalestineCampaignEnding();
+        }
+    }
+    if (resolvedSuccessfully && typeof completeCampaignAction === 'function') {
+        completeCampaignAction(undoSnapshot);
     }
 }
 
@@ -540,18 +588,36 @@ function triggerSuccession() {
 
 function resolvePalestineRoleplayChoice(choiceId) {
     const jewishCampaign = game.theme?.playerCommunity === "jewish-agency";
-    const campaign = game.theme.jewishCampaign || (game.theme.jewishCampaign = { support: 48, security: 35, diplomacy: 35, relief: 0 });
+    const campaign = jewishCampaign
+        ? (game.theme.jewishCampaign || (game.theme.jewishCampaign = { support: 48, security: 35, diplomacy: 35, relief: 0 }))
+        : null;
+    const gain = typeof applyDifficultyGain === 'function' ? applyDifficultyGain : value => value;
+    const penalty = typeof applyDifficultyPenalty === 'function' ? applyDifficultyPenalty : value => value;
+    const changeSupport = amount => {
+        if (jewishCampaign) {
+            campaign.support = Math.max(0, Math.min(100, (Number(campaign.support) || 0) + amount));
+        } else {
+            game.revolution.popularSupport = Math.max(0, Math.min(100, (Number(game.revolution.popularSupport) || 0) + amount));
+        }
+    };
+    const changeOrganization = amount => {
+        if (jewishCampaign) {
+            campaign.relief = Math.max(0, Math.min(100, (Number(campaign.relief) || 0) + amount));
+        } else {
+            game.revolution.organization = Math.max(0, Math.min(100, (Number(game.revolution.organization) || 0) + amount));
+        }
+    };
     const choices = {
         fundClinic: () => {
-            if (game.realm.treasury < 0.2) {
-                log("The clinic could not be funded: P£0.20M in community funds is required.");
+            const cost = typeof applyDifficultyCost === 'function' ? applyDifficultyCost(0.2) : 0.2;
+            if (game.realm.treasury < cost) {
+                log(`The clinic could not be funded: ${formatCampaignMoney(cost)} is required at this difficulty.`);
                 return;
             }
-            game.realm.treasury -= 0.2;
-            campaign.relief = Math.min(100, campaign.relief + 5);
-            campaign.support = Math.min(100, campaign.support + 2);
-            game.revolution.popularSupport = Math.min(100, game.revolution.popularSupport + (jewishCampaign ? 0 : 2));
-            game.theme.communityRelations = Math.min(100, (Number(game.theme.communityRelations) || 35) + 4);
+            game.realm.treasury -= cost;
+            changeOrganization(gain(5));
+            changeSupport(gain(2));
+            game.theme.communityRelations = Math.min(100, (Number(game.theme.communityRelations) || 35) + gain(4));
             const operatingClinicProject = (game.projects || []).find(project => project.type === 'clinics');
             const operatingClinic = operatingClinicProject?.instances?.find(instance =>
                 instance.effectsApplied && instance.status === 'maintained'
@@ -569,40 +635,40 @@ function resolvePalestineRoleplayChoice(choiceId) {
                 : "Community funds supported a shared medical relief effort; intercommunal trust improved.");
         },
         protectOwnFunds: () => {
-            campaign.support = Math.max(0, campaign.support - 1);
-            game.theme.communityRelations = Math.max(0, (Number(game.theme.communityRelations) || 35) - 2);
+            changeSupport(-penalty(1));
+            game.theme.communityRelations = Math.max(0, (Number(game.theme.communityRelations) || 35) - penalty(2));
             log("Organizers reserved the available funds for their own community services.");
         },
         supportWorkers: () => {
-            campaign.support = Math.min(100, campaign.support + 3);
-            game.revolution.popularSupport = Math.min(100, game.revolution.popularSupport + (jewishCampaign ? 0 : 3));
-            game.revolution.organization = Math.min(100, game.revolution.organization + 2);
+            changeSupport(gain(3));
+            changeOrganization(gain(2));
             game.realm.gdp = Math.max(20, game.realm.gdp - 0.05);
             if (typeof recordPalestineConduct === "function") recordPalestineConduct("Supported a labor stoppage", 12);
             log("Organizers backed the workers' stoppage; community support rose as local trade slowed.");
         },
         mediateWorkers: () => {
-            campaign.diplomacy = Math.min(100, campaign.diplomacy + 4);
+            if (jewishCampaign) campaign.diplomacy = Math.min(100, (Number(campaign.diplomacy) || 0) + gain(4));
+            else game.dynasty.influence = Math.min(100, (Number(game.dynasty.influence) || 0) + gain(4));
             game.realm.stability = Math.min(100, game.realm.stability + 1);
             if (typeof recordPalestineConduct === "function") recordPalestineConduct("Mediated a labor dispute", -3);
             log("Community leaders opened mediation and helped keep essential services operating.");
         },
         petitionCommission: () => {
-            campaign.diplomacy = Math.min(100, campaign.diplomacy + 5);
-            campaign.support = Math.min(100, campaign.support + 1);
+            if (jewishCampaign) campaign.diplomacy = Math.min(100, (Number(campaign.diplomacy) || 0) + gain(5));
+            else game.dynasty.influence = Math.min(100, (Number(game.dynasty.influence) || 0) + gain(5));
+            changeSupport(gain(1));
             game.realm.legitimacy = Math.min(100, game.realm.legitimacy + 1);
             if (typeof recordPalestineConduct === "function") recordPalestineConduct("Petitioned the Mandate Commission", -4);
             log("A civic delegation presented its case to the Mandate Commission.");
         },
         jointMarket: () => {
-            game.theme.communityRelations = Math.min(100, (Number(game.theme.communityRelations) || 35) + 8);
-            campaign.support = Math.min(100, campaign.support + 2);
-            if (!jewishCampaign) game.revolution.popularSupport = Math.min(100, game.revolution.popularSupport + 2);
+            game.theme.communityRelations = Math.min(100, (Number(game.theme.communityRelations) || 35) + gain(8));
+            changeSupport(gain(2));
             if (typeof recordPalestineConduct === "function") recordPalestineConduct("Supported intercommunal cooperation", -6);
             log("Local representatives agreed to coordinate civilian market access and essential supplies.");
         },
         declineJointMarket: () => {
-            game.theme.communityRelations = Math.max(0, (Number(game.theme.communityRelations) || 35) - 3);
+            game.theme.communityRelations = Math.max(0, (Number(game.theme.communityRelations) || 35) - penalty(3));
             log("Representatives declined the joint initiative; the local groups continued separate arrangements.");
         }
     };
@@ -619,6 +685,26 @@ function processPalestineRoleplayEvents() {
     if (game.theme?.id !== "palestine-1936" || game.activeEvent) return;
     game.theme.roleplayEventState ||= { nextAtMonth: 2, sequence: 0 };
     const state = game.theme.roleplayEventState;
+    game.theme.campaignConsequences ||= [];
+    const gain = typeof applyDifficultyGain === 'function' ? applyDifficultyGain : value => value;
+    const dueConsequences = game.theme.campaignConsequences.filter(item => item.dueMonth <= (Number(game.totalMonthsPassed) || 0));
+    game.theme.campaignConsequences = game.theme.campaignConsequences.filter(item => item.dueMonth > (Number(game.totalMonthsPassed) || 0));
+    dueConsequences.forEach(item => {
+        if (item.type === 'services') {
+            if (game.theme.jewishCampaign) game.theme.jewishCampaign.relief = Math.min(100, (game.theme.jewishCampaign.relief || 0) + gain(2));
+            else game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + gain(2));
+            game.monthActions ||= [];
+            game.monthActions.push({ headline: 'COMMUNITY SERVICE FOLLOW-UP', lead: 'A previously chosen relief initiative has a continuing modeled effect on local service capacity. This follow-up is simulated.' });
+        } else if (item.type === 'trust') {
+            game.theme.communityRelations = Math.min(100, (Number(game.theme.communityRelations) || 35) + gain(2));
+        } else if (item.type === 'influence') {
+            if (game.theme.jewishCampaign) game.theme.jewishCampaign.diplomacy = Math.min(100, (game.theme.jewishCampaign.diplomacy || 0) + gain(2));
+            else game.dynasty.influence = Math.min(100, (game.dynasty.influence || 0) + gain(2));
+        } else {
+            if (game.theme.jewishCampaign) game.theme.jewishCampaign.relief = Math.min(100, (game.theme.jewishCampaign.relief || 0) + gain(2));
+            else game.revolution.organization = Math.min(100, (game.revolution.organization || 0) + gain(2));
+        }
+    });
     if ((Number(game.totalMonthsPassed) || 0) < (Number(state.nextAtMonth) || 2)) return;
     if (game.aiDirector?.eventQueue?.length) return;
 
@@ -628,8 +714,8 @@ function processPalestineRoleplayEvents() {
             title: "A Local Clinic Requests Shared Supplies",
             desc: "A neighborhood clinic serving residents from nearby communities reports a shortage of basic supplies. Organizers must decide whether to pool scarce funds or reserve them for their own services.",
             choices: [
-                { text: "Contribute to shared medical relief (−P£0.20M)", act: () => resolvePalestineRoleplayChoice("fundClinic") },
-                { text: "Reserve funds for our own services", act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
+                { text: `Contribute to shared medical relief (${formatCampaignMoney(applyDifficultyCost(0.2))})`, delayedEffectType: 'services', act: () => resolvePalestineRoleplayChoice("fundClinic") },
+                { text: "Reserve funds for our own services", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
             ]
         },
         {
@@ -637,8 +723,8 @@ function processPalestineRoleplayEvents() {
             title: "Workers Debate a Local Stoppage",
             desc: "Workers at a major local employer debate a short stoppage over wages and safety. Community organizers weigh solidarity against the cost of disrupting trade and daily services.",
             choices: [
-                { text: "Support the workers' stoppage", act: () => resolvePalestineRoleplayChoice("supportWorkers") },
-                { text: "Mediate and keep essential services running", act: () => resolvePalestineRoleplayChoice("mediateWorkers") }
+                { text: "Support the workers' stoppage", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("supportWorkers") },
+                { text: "Mediate and keep essential services running", delayedEffectType: 'trust', act: () => resolvePalestineRoleplayChoice("mediateWorkers") }
             ]
         },
         {
@@ -646,8 +732,8 @@ function processPalestineRoleplayEvents() {
             title: "The Mandate Commission Invites Petitions",
             desc: "A public commission is collecting testimony about representation, local services, and security. The invitation offers a formal channel, but organizers disagree about its likely value.",
             choices: [
-                { text: "Prepare a civic petition", act: () => resolvePalestineRoleplayChoice("petitionCommission") },
-                { text: "Decline and focus on local organizing", act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
+                { text: "Prepare a civic petition", delayedEffectType: 'influence', act: () => resolvePalestineRoleplayChoice("petitionCommission") },
+                { text: "Decline and focus on local organizing", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
             ]
         },
         {
@@ -655,12 +741,61 @@ function processPalestineRoleplayEvents() {
             title: "Neighbors Propose a Shared Market Agreement",
             desc: "Local traders ask community representatives to coordinate civilian access to the market and protect the flow of essential goods during a tense period.",
             choices: [
-                { text: "Support the joint civilian agreement", act: () => resolvePalestineRoleplayChoice("jointMarket") },
-                { text: "Keep separate community arrangements", act: () => resolvePalestineRoleplayChoice("declineJointMarket") }
+                { text: "Support the joint civilian agreement", delayedEffectType: 'trust', act: () => resolvePalestineRoleplayChoice("jointMarket") },
+                { text: "Keep separate community arrangements", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("declineJointMarket") }
+            ]
+        },
+        {
+            id: "palestine36_school_fund",
+            title: "A School Committee Requests Support",
+            desc: "Teachers and parents request help keeping classes open while household incomes and public services are under strain. This is a modeled local dilemma, not a documented named event.",
+            choices: [
+                { text: "Provide a small shared grant", consequenceText: "Modeled immediate cost; civic relief and trust improve.", delayedEffectType: 'services', act: () => resolvePalestineRoleplayChoice("fundClinic") },
+                { text: "Ask local associations to coordinate support", consequenceText: "Modeled organization improves; no immediate grant is spent.", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("supportWorkers") }
+            ]
+        },
+        {
+            id: "palestine36_transport_disruption",
+            title: "Transport Disruption Affects Essential Goods",
+            desc: "Merchants and residents report delays affecting food and household supplies. Organizers weigh public coordination against limited funds. This scenario is illustrative, not a claim about a specific dated incident.",
+            choices: [
+                { text: "Coordinate civilian market access", consequenceText: "Modeled trust and access improve; requires cooperation.", delayedEffectType: 'trust', act: () => resolvePalestineRoleplayChoice("jointMarket") },
+                { text: "Focus resources on our own district network", consequenceText: "Modeled organization improves while intercommunal trust may not.", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
+            ]
+        },
+        {
+            id: "palestine36_mandate_arrest_report",
+            title: "Reports of Detention Reach Community Organizers",
+            desc: "Families ask organizers to help locate detainees and communicate with Mandate officials. Details are uncertain in this fictionalized event; it does not represent a sourced historical incident.",
+            choices: [
+                { text: "Document reports and seek legal assistance", consequenceText: "Modeled political capacity improves; use restrained reporting.", delayedEffectType: 'influence', act: () => resolvePalestineRoleplayChoice("petitionCommission") },
+                { text: "Prioritize family relief and verified information", consequenceText: "Modeled relief and trust improve.", delayedEffectType: 'services', act: () => resolvePalestineRoleplayChoice("fundClinic") }
             ]
         }
     ];
-    const event = eventCycle[state.sequence % eventCycle.length];
+    const template = eventCycle[state.sequence % eventCycle.length];
+    const province = game.provinces?.find(item => String(item.id) === String(game.selectedProvinceId));
+    const delayedEffectLabels = {
+        services: 'local service capacity',
+        organization: 'organizing or relief capacity',
+        trust: 'intercommunal trust',
+        influence: 'political influence'
+    };
+    const event = {
+        ...template,
+        ...(province ? {
+            provinceId: province.id,
+            title: `${template.title} — ${province.name}`,
+            desc: `${template.desc} This simulated report is localized to ${province.name}; it is not a claim about a specific historical incident.`
+        } : {}),
+        choices: template.choices.map(choice => ({
+            ...choice,
+            consequenceText: [
+                choice.consequenceText,
+                `A small modeled ${delayedEffectLabels[choice.delayedEffectType]} follow-up is scheduled in two months.`
+            ].filter(Boolean).join(' ')
+        }))
+    };
     state.sequence += 1;
     state.nextAtMonth = (Number(game.totalMonthsPassed) || 0) + 2 + Math.floor(Math.random() * 2);
     game.aiDirector ||= {};

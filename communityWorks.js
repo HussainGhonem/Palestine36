@@ -190,7 +190,10 @@ function getCommunityWorksEstimate(project, province, mode = project?.selectedMo
     const liquidityPremium = 1 + communityWorksClamp(0.5 - (Number(game.realm?.treasury) || 0) / fiscalReference, 0, 0.4) * 0.08;
     const railMode = definition.type === 'roads' && mode === 'rail';
     const modeCostScale = railMode ? 1.28 : 1;
-    const cost = communityWorksRound(definition.baseCost * populationScale * infrastructureScale * developmentScale * gdpScale * liquidityPremium * modeCostScale, 3);
+    const difficultyCost = game.theme?.id === 'palestine-1936' && typeof applyDifficultyCost === 'function'
+        ? Math.max(0, applyDifficultyCost(1))
+        : 1;
+    const cost = communityWorksRound(definition.baseCost * populationScale * infrastructureScale * developmentScale * gdpScale * liquidityPremium * modeCostScale * difficultyCost, 3);
     const constructionFactor = communityWorksConstructionFactor(province);
     const baseDuration = definition.durationMonths + (railMode ? 3 : 0);
     const estimatedDuration = Math.max(1, Math.ceil(baseDuration / constructionFactor));
@@ -266,6 +269,9 @@ function startCommunityWorksProject(projectId, provinceId) {
         return;
     }
 
+    const undoSnapshot = typeof beginCampaignAction === 'function'
+        ? beginCampaignAction(`approved ${project.name} in ${province.name}`)
+        : null;
     game.realm.treasury = communityWorksRound(Number(game.realm.treasury) - estimate.cost, 4);
     const instance = {
         id: `${project.id}:${province.id}`,
@@ -301,6 +307,8 @@ function startCommunityWorksProject(projectId, provinceId) {
         lead: `${project.name} begins with an initial investment of ${formatCampaignMoney(estimate.cost)}.`
     });
     updateUI();
+    if (typeof saveGame === 'function') saveGame();
+    if (typeof completeCampaignAction === 'function') completeCampaignAction(undoSnapshot);
 }
 
 function setCommunityWorksTarget(projectId, provinceId) {

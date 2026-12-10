@@ -1,0 +1,26 @@
+# Palestine 1936
+
+## About
+
+Palestine 1936 is a browser-based historical strategy campaign set during the 1936–1937 period under British Mandate rule. Play from the perspective of the Arab Higher Committee or the Jewish Agency and guide your community through political organizing, district-level initiatives, economic pressures, regional diplomacy, and the decisions surrounding the general strike and the Peel Commission.
+
+Manage modeled campaign resources, support, stability, and leadership while responding to dated historical developments and alternate-history events. The game includes nine interconnected views—bulletin, leadership, politics, resources, districts, organization, networks, regional contacts, and chronicle—with a guided introduction and optional keyboard-accessible gameplay.
+
+The campaign has a fixed ending on 25 August 1937, or earlier if leadership continuity is lost. It is designed as an interactive interpretation rather than a prediction of history: documented milestones are separated from fictional choices, modeled values, and speculative outcomes.
+
+Open `index.html` in a browser to play; no build step is required.
+
+## First run
+
+1. Choose a perspective, difficulty, and starting situation.
+2. Read the opening briefing, then use **Start the guided tour** for an introduction to the nine views and header stats.
+3. Begin with a district action or community initiative, check its cost in Resources, then advance time. The Arab Higher Committee campaign pauses for modeled choices at selected Peel Commission dates; the Jewish Agency perspective records those dates as historical context.
+4. The campaign review is on 25 August 1937, or earlier if leadership continuity ends. The closing summary records decisions and compares them with the documented timeline.
+
+Game meters, campaign choices, and alternate-history outcomes are modeled, not historical measurements or predictions. See [Historical Notes, Sources, and Review Plan](HISTORICAL_NOTES.md) for sourcing, limitations, and the review checklist.
+
+## Accessibility and language
+
+Open **Settings** for text scaling, reduced motion, and English, Arabic, or Hebrew. Arabic and Hebrew switch the page to right-to-left layout. Use Left/Right Arrow (or Home/End) to move between tabs; on the district map, use Tab to enter the selected district, arrows to move, and Enter/Space to select. Dialogs keep keyboard focus inside while open; Escape closes dialogs that have a close action and returns focus to the opener.
+
+The browser accessibility tree and keyboard workflows have been smoke-tested. A manual screen-reader test has not yet been performed; assistive-technology verification remains outstanding.
