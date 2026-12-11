@@ -1536,7 +1536,7 @@ function processPregnanciesAndBirths() {
             if (father && !father.spouseId) game.setSpouse(parent, father);
             else if (!parent.spouseId && father) game.setSpouse(parent, father);
 
-            log(`👶 A CHILD IS BORN: ${child.name} born to ${parent.name} and ${father ? father.name : 'Consort'}.`);
+            log(`A CHILD IS BORN: ${child.name} born to ${parent.name} and ${father ? father.name : 'Consort'}.`);
             game.generationalTimeline.unshift({
                 year: game.date.getFullYear(),
                 text: `${child.name} was born into ${parent.houseId === "house_vance" ? "House Vance" : "Great Noble House"}.`
@@ -1928,7 +1928,7 @@ function ensureGovernmentContinuity() {
             health: 90
         });
 
-        if (typeof log === 'function') log(`🏛️ ${newMinister.name} was appointed to fill a vacant State Ministry.`);
+        if (typeof log === 'function') log(`${newMinister.name} was appointed to fill a vacant State Ministry.`);
     }
 }
 
@@ -2314,15 +2314,15 @@ function simulateMacroEconomyAndCorporations() {
     // Bankruptcy Warning Check
     if (game.realm.bankrupt && !game.usedEvents.has("treasury_deficit_warning")) {
         game.realm.stability = Math.max(0, game.realm.stability - 15);
-        log("⚠️ SOVEREIGN TREASURY DEFICIT! Sovereign reserves depleted below $0B.");
+        log("SOVEREIGN TREASURY DEFICIT! Sovereign reserves depleted below $0B.");
         game.aiDirector.eventQueue.push({
             id: "treasury_deficit_warning",
             title: "SOVEREIGN TREASURY BANKRUPTCY WARNING",
             desc: "The realm has reached its sovereign borrowing limit and cannot finance further deficits. Unpaid bills are accumulating. Reduce spending or increase revenue immediately.",
             choices: [
-            { text: "📉 Emergency Austerity (-10% military, infrastructure & education spending)", act: () => { const exp = game.budget.expenditure; exp.military = +(exp.military * 0.9).toFixed(2); exp.infrastructure = +(exp.infrastructure * 0.9).toFixed(2); exp.education = +(exp.education * 0.9).toFixed(2); log("Emergency austerity reduced discretionary spending to control the deficit."); } },
-            { text: "📈 Enforce Emergency Tax Levies (+Tax Rate, -10 Approval)", act: () => { if (typeof adjustTax === 'function') adjustTax(1); else { game.realm.taxRate = (game.realm.taxRate || 1.0) + 0.2; game.realm.approval = Math.max(0, game.realm.approval - 10); } } },
-            { text: "⚖️ Declare Sovereign Bankruptcy (restructure debt, settle arrears, impose austerity)", act: () => declareSovereignBankruptcy() }
+            { text: "Emergency Austerity (-10% military, infrastructure & education spending)", act: () => { const exp = game.budget.expenditure; exp.military = +(exp.military * 0.9).toFixed(2); exp.infrastructure = +(exp.infrastructure * 0.9).toFixed(2); exp.education = +(exp.education * 0.9).toFixed(2); log("Emergency austerity reduced discretionary spending to control the deficit."); } },
+            { text: "Enforce Emergency Tax Levies (+Tax Rate, -10 Approval)", act: () => { if (typeof adjustTax === 'function') adjustTax(1); else { game.realm.taxRate = (game.realm.taxRate || 1.0) + 0.2; game.realm.approval = Math.max(0, game.realm.approval - 10); } } },
+            { text: "Declare Sovereign Bankruptcy (restructure debt, settle arrears, impose austerity)", act: () => declareSovereignBankruptcy() }
             ]
         });
         game.usedEvents.add("treasury_deficit_warning");
@@ -2475,11 +2475,11 @@ function simulateParliamentTrust() {
         game.usedEvents.add("constitutional_crisis_event");
         game.aiDirector.eventQueue.push({
             id: "constitutional_crisis_event",
-            title: "⚖️ CONSTITUTIONAL CRISIS: PARLIAMENT DEFIANCE",
+            title: "CONSTITUTIONAL CRISIS: PARLIAMENT DEFIANCE",
             desc: "Parliamentary Trust has fallen below 20%! Opposition parties have formed an emergency bloc and the Constitutional Court has declared recent executive decrees unconstitutional. Parliament refuses to pass the state budget!",
             choices: [
                 {
-                    text: "🏛️ Accept Parliamentary Supremacy (+25 Trust, -15 Authoritarianism)",
+                    text: "Accept Parliamentary Supremacy (+25 Trust, -15 Authoritarianism)",
                     act: () => {
                         game.politics.parliamentaryTrust = 45;
                         game.politics.authoritarianism = Math.max(0, game.politics.authoritarianism - 15);
@@ -2488,7 +2488,7 @@ function simulateParliamentTrust() {
                     }
                 },
                 {
-                    text: "📜 Dissolve Parliament & Call Emergency Elections (-10 Stability, +Opposition Seats)",
+                    text: "Dissolve Parliament & Call Emergency Elections (-10 Stability, +Opposition Seats)",
                     act: () => {
                         game.politics.nextElectionYear = game.date.getFullYear();
                         game.realm.stability = Math.max(0, game.realm.stability - 10);
@@ -2496,7 +2496,7 @@ function simulateParliamentTrust() {
                     }
                 },
                 {
-                    text: "⚔️ Suspend Constitution & Enforce Direct Sovereign Rule (-30 Approval, +40 Fervor)",
+                    text: "Suspend Constitution & Enforce Direct Sovereign Rule (-30 Approval, +40 Fervor)",
                     act: () => {
                         game.constitution.emergencyActive = true;
                         game.politics.parliamentaryTrust = 0;
@@ -2709,7 +2709,7 @@ function simulateIntelligenceCases() {
                     createdAt: new Date(game.date)
                 };
                 game.intelligenceSystem.rumors.push(newRumor);
-                if (typeof log === 'function') log(`🕵️ Counterintelligence flagged a new court rumor regarding ${target.name}.`);
+                if (typeof log === 'function') log(`Counterintelligence flagged a new court rumor regarding ${target.name}.`);
             }
         }
     }

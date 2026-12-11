@@ -125,7 +125,14 @@ function triggerEventModal(ev) {
     }
 
     if (titleEl) {
-        titleEl.innerText = ev.title;
+        const titleIcon = document.createElement("img");
+        titleIcon.className = "game-icon";
+        titleIcon.src = getGameIconPath("document");
+        titleIcon.alt = "";
+        titleIcon.setAttribute("aria-hidden", "true");
+        titleIcon.loading = "lazy";
+        titleIcon.decoding = "async";
+        titleEl.replaceChildren(titleIcon, document.createTextNode(ev.title));
     }
 
     if (descEl) {
@@ -142,7 +149,7 @@ function triggerEventModal(ev) {
         choicesBox.innerHTML = ev.choices.map((choice, idx) => `
             <div style="margin-bottom:8px;">
                 <button class="choice-btn action-btn primary" style="width:100%; text-align:left; padding:10px 14px;" onclick="resolveEventChoice(${idx})">
-                    👉 ${choice.text}
+                    ${gameIconMarkup("document")}${choice.text}
                 </button>
                 ${choice.consequenceText ? `<div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px; margin-left:6px;">${choice.consequenceText}</div>` : ''}
             </div>

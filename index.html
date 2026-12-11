@@ -11,7 +11,7 @@
     <div id="title-screen" class="title-screen" role="dialog" aria-modal="true" aria-labelledby="game-title">
         <div class="title-background-ambient"></div>
         <div class="title-content">
-            <div class="title-emblem">&#x1F1F5;&#x1F1F8;</div>
+            <div class="title-emblem"><img class="game-icon" src="icons/ui/flag.png" alt="" aria-hidden="true"></div>
             <h1 class="title-main" id="game-title">PALESTINE <span class="title-amp">1936</span></h1>
             <p class="title-subtitle" id="game-subtitle">THE GENERAL STRIKE • UNDER THE BRITISH MANDATE</p>
             <div class="title-divider"></div>
@@ -61,11 +61,11 @@
         </div>
         <div class="time-controls">
             <span id="date-display" style="margin-right: 8px; font-weight: bold; color: var(--accent-blue);">25 Apr 1936</span>
-            <button class="time-btn active" id="btn-pause" onclick="setSpeed(0)">&#x23F8;</button>
-            <button class="time-btn" id="btn-play" onclick="setSpeed(1)">&#x25B6;</button>
-            <button class="time-btn" id="btn-fast" onclick="setSpeed(2)">&#x23E9;</button>
+            <button class="time-btn active" id="btn-pause" onclick="setSpeed(0)" aria-label="Pause" title="Pause">&#x23F8;</button>
+            <button class="time-btn" id="btn-play" onclick="setSpeed(1)" aria-label="Play" title="Play">&#x25B6;</button>
+            <button class="time-btn" id="btn-fast" onclick="setSpeed(2)" aria-label="Fast forward" title="Fast forward">&#x23E9;</button>
             <button class="time-btn" id="btn-bypass-month" onclick="bypassMonth()" title="Advance to the next monthly tick, pausing for dated dispatches">+1 Month</button>
-            <button class="time-btn" id="btn-reset" style="margin-left: 6px; border: 1px solid var(--danger); color: var(--danger);" onclick="confirmResetGame()" title="Reset saved state and start a new campaign">&#x2699;&#xFE0F; New Game</button>
+            <button class="time-btn" id="btn-reset" style="margin-left: 6px; border: 1px solid var(--danger); color: var(--danger);" onclick="confirmResetGame()" title="Reset saved state and start a new campaign"><img class="game-icon" src="icons/ui/gear.png" alt="" aria-hidden="true">New Game</button>
         </div>
     </header>
     <div id="campaign-action-feedback" class="campaign-action-feedback" role="status" aria-live="polite" aria-atomic="true" hidden>
@@ -78,15 +78,15 @@
 
     <!-- 9-VIEW TOP NAVIGATION BAR -->
     <div class="nav-bar" role="tablist" aria-label="Campaign views">
-        <button class="nav-btn active" onclick="switchMainView('overview')">📰 BULLETIN</button>
-        <button class="nav-btn" onclick="switchMainView('dynasty')">👥 LEADERSHIP</button>
-        <button class="nav-btn" onclick="switchMainView('factions')">🏛️ POLITICS</button>
-        <button class="nav-btn" onclick="switchMainView('economy')">💰 RESOURCES</button>
-        <button class="nav-btn" onclick="switchMainView('map')">🗺️ DISTRICTS</button>
-        <button class="nav-btn" onclick="switchMainView('military')">🤝 ORGANIZATION</button>
-        <button class="nav-btn" onclick="switchMainView('intel')">🕵️ NETWORKS</button>
-        <button class="nav-btn" onclick="switchMainView('diplomacy')">🌐 REGIONAL CONTACTS</button>
-        <button class="nav-btn" onclick="switchMainView('legacy')">📜 CHRONICLE</button>
+        <button class="nav-btn active" onclick="switchMainView('overview')"><img class="game-icon" src="icons/ui/mail.png" alt="" aria-hidden="true">BULLETIN</button>
+        <button class="nav-btn" onclick="switchMainView('dynasty')"><img class="game-icon" src="icons/ui/prestige.png" alt="" aria-hidden="true">LEADERSHIP</button>
+        <button class="nav-btn" onclick="switchMainView('factions')"><img class="game-icon" src="icons/ui/organization.png" alt="" aria-hidden="true">POLITICS</button>
+        <button class="nav-btn" onclick="switchMainView('economy')"><img class="game-icon" src="icons/ui/wealth.png" alt="" aria-hidden="true">RESOURCES</button>
+        <button class="nav-btn" onclick="switchMainView('map')"><img class="game-icon" src="icons/ui/map.png" alt="" aria-hidden="true">DISTRICTS</button>
+        <button class="nav-btn" onclick="switchMainView('military')"><img class="game-icon" src="icons/ui/organization.png" alt="" aria-hidden="true">ORGANIZATION</button>
+        <button class="nav-btn" onclick="switchMainView('intel')"><img class="game-icon" src="icons/ui/network.png" alt="" aria-hidden="true">NETWORKS</button>
+        <button class="nav-btn" onclick="switchMainView('diplomacy')"><img class="game-icon" src="icons/ui/diplomacy.png" alt="" aria-hidden="true">REGIONAL CONTACTS</button>
+        <button class="nav-btn" onclick="switchMainView('legacy')"><img class="game-icon" src="icons/ui/book.png" alt="" aria-hidden="true">CHRONICLE</button>
     </div>
 
     <div id="dynasty-game-over" style="display:none;position:fixed;inset:0;z-index:5000;background:rgba(2,6,23,0.94);align-items:center;justify-content:center;padding:20px;">
@@ -139,9 +139,9 @@
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
                     <div class="newspaper-tabs">
-                        <button class="media-tab-btn active" id="tab-press-state" onclick="switchMediaOutlet('state')">📰 The Jerusalem Bulletin</button>
-                        <button class="media-tab-btn" id="tab-press-opp" onclick="switchMediaOutlet('opposition')">&#x270A; Political Voices</button>
-                        <button class="media-tab-btn" id="tab-press-tabloid" onclick="switchMediaOutlet('tabloid')">📜 Community Notices</button>
+                        <button class="media-tab-btn active" id="tab-press-state" onclick="switchMediaOutlet('state')"><img class="game-icon" src="icons/ui/mail.png" alt="" aria-hidden="true">The Jerusalem Bulletin</button>
+                        <button class="media-tab-btn" id="tab-press-opp" onclick="switchMediaOutlet('opposition')"><img class="game-icon" src="icons/ui/chat.png" alt="" aria-hidden="true">Political Voices</button>
+                        <button class="media-tab-btn" id="tab-press-tabloid" onclick="switchMediaOutlet('tabloid')"><img class="game-icon" src="icons/ui/document.png" alt="" aria-hidden="true">Community Notices</button>
                     </div>
                     <span style="font-size:0.75rem; color:var(--accent-gold); font-weight:bold;">Palestine • April 1936 • Historical baseline; later headlines are simulated</span>
                 </div>
@@ -206,9 +206,9 @@
                 <div class="dash-card">
                     <h3 style="color:var(--accent-gold); margin-bottom:6px;">Leadership & Community Activities</h3>
                     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
-                        <button class="action-btn" onclick="hostLifestyleEvent('gala')">🗣️ Convene political leaders</button>
-                        <button class="action-btn" onclick="hostLifestyleEvent('retreat')">🌿 Visit local communities</button>
-                        <button class="action-btn" onclick="hostLifestyleEvent('inspection')">🤝 Meet civic organizers</button>
+                        <button class="action-btn" onclick="hostLifestyleEvent('gala')"><img class="game-icon" src="icons/ui/chat.png" alt="" aria-hidden="true">Convene political leaders</button>
+                        <button class="action-btn" onclick="hostLifestyleEvent('retreat')"><img class="game-icon" src="icons/ui/olivebranch.png" alt="" aria-hidden="true">Visit local communities</button>
+                        <button class="action-btn" onclick="hostLifestyleEvent('inspection')"><img class="game-icon" src="icons/ui/organization.png" alt="" aria-hidden="true">Meet civic organizers</button>
                     </div>
                 </div>
 
@@ -218,7 +218,7 @@
                 </div>
 
                 <div class="panel">
-                    <h3 style="color: var(--accent-gold); margin-bottom:12px;">🏛️ Political Organizations & Networks</h3>
+                    <h3 style="color: var(--accent-gold); margin-bottom:12px;"><img class="game-icon" src="icons/ui/organization.png" alt="" aria-hidden="true">Political Organizations &amp; Networks</h3>
                     <div class="grid-3" id="competing-houses-grid"></div>
                 </div>
 
@@ -261,7 +261,7 @@
 
                 <!-- REVOLUTIONARY CRISIS ENGINE DASHBOARD -->
                 <div class="panel">
-                    <h3 id="campaign-actions-title" style="color:#dc2626; margin-bottom:8px;">&#x2691; Political Movement & Campaign Conduct</h3>
+                    <h3 id="campaign-actions-title" style="color:#dc2626; margin-bottom:8px;"><img class="game-icon" src="icons/ui/flag.png" alt="" aria-hidden="true">Political Movement &amp; Campaign Conduct</h3>
                     <div id="revolution-dashboard"></div>
                 </div>
             </div>
@@ -275,8 +275,8 @@
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
                         <button class="action-btn primary" onclick="collectCommunityContributions(1.0)">Seek community contributions (+P£1M)</button>
                         <button class="action-btn primary" onclick="collectCommunityContributions(5.0)">Seek major contributions (+P£5M)</button>
-                        <button class="action-btn" onclick="adjustTax(1)">📈 Increase local contributions</button>
-                        <button class="action-btn" onclick="adjustTax(-1)">📉 Reduce local contributions</button>
+                        <button class="action-btn" onclick="adjustTax(1)"><img class="game-icon" src="icons/ui/wealth.png" alt="" aria-hidden="true">Increase local contributions</button>
+                        <button class="action-btn" onclick="adjustTax(-1)"><img class="game-icon" src="icons/ui/economy.png" alt="" aria-hidden="true">Reduce local contributions</button>
                     </div>
                 </div>
 
@@ -554,12 +554,12 @@
         <div class="modal-content" style="max-width:360px;">
             <h2 style="color:var(--accent-gold); text-align:center; margin-bottom:16px;">CAMPAIGN MENU</h2>
             <div style="display:flex; flex-direction:column; gap:10px;">
-                <button class="action-btn primary" onclick="saveGameToAutosave()">💾 Save Game (Browser Autosave)</button>
-                <button class="action-btn" onclick="exportSaveFile()">📜 Save As File (.json)</button>
-                <button class="action-btn" onclick="showLoadGameModal()">📂 Load Save File</button>
-                <button class="action-btn" onclick="showSettingsModal()">&#x2699;&#xFE0F; Settings & Debug Mode</button>
-                <button class="action-btn" style="border-color:var(--danger); color:var(--danger);" onclick="promptReturnToTitle()">🏛️ Return to Title Screen</button>
-                <button class="action-btn" data-dialog-close onclick="closePauseMenu()">&#x25B6; Resume Game</button>
+                <button class="action-btn primary" onclick="saveGameToAutosave()"><img class="game-icon" src="icons/ui/document.png" alt="" aria-hidden="true">Save Game (Browser Autosave)</button>
+                <button class="action-btn" onclick="exportSaveFile()"><img class="game-icon" src="icons/ui/document.png" alt="" aria-hidden="true">Save As File (.json)</button>
+                <button class="action-btn" onclick="showLoadGameModal()"><img class="game-icon" src="icons/ui/mail.png" alt="" aria-hidden="true">Load Save File</button>
+                <button class="action-btn" onclick="showSettingsModal()"><img class="game-icon" src="icons/ui/gear.png" alt="" aria-hidden="true">Settings &amp; Debug Mode</button>
+                <button class="action-btn" style="border-color:var(--danger); color:var(--danger);" onclick="promptReturnToTitle()"><img class="game-icon" src="icons/ui/capital.png" alt="" aria-hidden="true">Return to Title Screen</button>
+                <button class="action-btn" data-dialog-close onclick="closePauseMenu()"><img class="game-icon" src="icons/ui/calendar.png" alt="" aria-hidden="true">Resume Game</button>
             </div>
         </div>
     </div>
@@ -570,8 +570,8 @@
             <h3 style="color:var(--warning); margin-bottom:10px;">RETURN TO TITLE SCREEN?</h3>
             <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:14px;">Any unsaved progress since your last manual save or autosave will be lost.</p>
             <div style="display:flex; flex-direction:column; gap:8px;">
-                <button class="action-btn primary" onclick="saveAndReturnToTitle()">💾 Save & Return</button>
-                <button class="action-btn" style="border-color:var(--danger); color:var(--danger);" onclick="returnToTitleWithoutSaving()">&#x26A0;&#xFE0F; Return Without Saving</button>
+                <button class="action-btn primary" onclick="saveAndReturnToTitle()"><img class="game-icon" src="icons/ui/document.png" alt="" aria-hidden="true">Save &amp; Return</button>
+                <button class="action-btn" style="border-color:var(--danger); color:var(--danger);" onclick="returnToTitleWithoutSaving()">Return Without Saving</button>
                 <button class="action-btn" data-dialog-close onclick="closeReturnTitleModal()">Cancel</button>
             </div>
         </div>
@@ -616,10 +616,13 @@
         <div class="modal-content" style="max-width:440px; text-align:center;">
             <h2 style="color:var(--accent-gold); margin-bottom:8px; font-family:serif;">PALESTINE 1936</h2>
             <p style="font-size:0.8rem; color:var(--accent-blue); margin-bottom:12px;">A historical political strategy campaign</p>
+            <img class="credits-logo" src="icons/otrin-studios-logo.jpeg" alt="Otrin Studios logo" width="1024" height="1024">
+            <p style="font-size:0.9rem; color:var(--accent-gold); font-weight:700; margin-bottom:12px;">Created by Otrin Studios</p>
             <div style="font-size:0.8rem; color:var(--text-muted); line-height:1.6; margin-bottom:14px;">
                 Designed as a living political & dynastic historical simulator.<br/>
                 Built with HTML5, CSS3, Vanilla JavaScript, and Playwright verification architecture.
             </div>
+            <p style="font-size:0.72rem; color:var(--text-muted); margin-bottom:14px;">© 2026 Otrin Studios. All rights reserved.</p>
             <button data-dialog-close style="width:100%; background:#334155; border:none; color:white; padding:8px; border-radius:4px; cursor:pointer;" onclick="closeCreditsModal()">Close</button>
         </div>
     </div>

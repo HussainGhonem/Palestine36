@@ -189,7 +189,7 @@ function exportSaveFile() {
         URL.revokeObjectURL(url);
 
         saveGameToAutosave();
-        if (typeof log === 'function') log(`📜 Exported save file: Dynasty_State_${realmSanitized}_${dateFormatted}.json`);
+        if (typeof log === 'function') log(`Exported save file: Dynasty_State_${realmSanitized}_${dateFormatted}.json`);
         closePauseMenu();
     } catch (err) {
         alert(`Failed to export save file: ${err.message}`);
@@ -214,7 +214,7 @@ function saveGameToAutosave() {
         const updatedRecents = [entry, ...recents.filter(r => r.metadata.realmName !== entry.metadata.realmName || r.metadata.year !== entry.metadata.year)].slice(0, 5);
         localStorage.setItem(RECENT_SAVES_STORAGE_KEY, JSON.stringify(updatedRecents));
 
-        if (typeof log === 'function') log(`💾 Game autosaved successfully.`);
+        if (typeof log === 'function') log(`Game autosaved successfully.`);
         checkContinuePreview();
         closePauseMenu();
     } catch (err) {
@@ -274,7 +274,7 @@ function loadSaveContainer(saveData) {
 
     if (typeof updateUI === 'function') updateUI();
     if (typeof hideTitleScreen === 'function') hideTitleScreen();
-    if (typeof log === 'function') log(`📂 Loaded campaign: ${migrated.metadata?.realmName || 'Sovereign Realm'}`);
+    if (typeof log === 'function') log(`Loaded campaign: ${migrated.metadata?.realmName || 'Sovereign Realm'}`);
 }
 
 /**

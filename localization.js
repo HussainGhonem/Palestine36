@@ -5,6 +5,8 @@ const PALESTINE_LOCALE_MESSAGES = {
     "CONTINUE": { ar: "متابعة", he: "המשך" },
     "SETTINGS": { ar: "الإعدادات", he: "הגדרות" },
     "CREDITS": { ar: "حول اللعبة", he: "קרדיטים" },
+    "Created by Otrin Studios": { ar: "من إبداع Otrin Studios", he: "נוצר על ידי Otrin Studios" },
+    "© 2026 Otrin Studios. All rights reserved.": { ar: "© 2026 Otrin Studios. جميع الحقوق محفوظة.", he: "© 2026 Otrin Studios. כל הזכויות שמורות." },
     "Your first month": { ar: "شهرُك الأول", he: "החודש הראשון שלך" },
     "Palestine, April 1936. The general strike has begun, and local organizers are trying to meet urgent needs while making their voices heard. Begin with the Bulletin; visit Districts to learn what each area needs, then use Politics and Resources to decide where limited funds and effort should go. The +1 Month button carries the calendar to its next monthly turn; dated dispatches pause the clock until you answer. Historical milestones follow the documented timeline. The decisions and consequences you shape are simulations.": {
         ar: "فلسطين، أبريل 1936. بدأ الإضراب العام، ويسعى المنظمون المحليون إلى تلبية الاحتياجات العاجلة وإيصال أصواتهم. ابدأ بالنشرة؛ وزر المناطق لتتعرف إلى احتياجات كل منطقة، ثم استخدم السياسة والموارد لتحديد كيفية توجيه الأموال والجهود المحدودة. ينقل زر +1 شهر التقويم إلى دورته الشهرية التالية؛ وتتوقف الإشعارات المؤرخة حتى تجيب عنها. تلتزم المحطات التاريخية بالخط الزمني الموثق. أما قراراتك وعواقبها فهي محاكاة.",
@@ -36,23 +38,23 @@ const PALESTINE_LOCALE_MESSAGES = {
     "Reset saved state and start a new campaign": { ar: "إعادة ضبط الحفظ وبدء حملة جديدة", he: "איפוס השמירה והתחלת קמפיין חדש" },
     "Undo": { ar: "تراجع", he: "ביטול הפעולה" },
     "Dismiss action feedback": { ar: "إخفاء تفاصيل نتيجة الإجراء", he: "סגירת משוב הפעולה" },
-    "📰 BULLETIN": { ar: "📰 النشرة", he: "📰 עלון" },
-    "👥 LEADERSHIP": { ar: "👥 القيادة", he: "👥 הנהגה" },
-    "🏛️ POLITICS": { ar: "🏛️ السياسة", he: "🏛️ פוליטיקה" },
-    "💰 RESOURCES": { ar: "💰 الموارد", he: "💰 משאבים" },
-    "🗺️ DISTRICTS": { ar: "🗺️ المناطق", he: "🗺️ מחוזות" },
-    "🤝 ORGANIZATION": { ar: "🤝 التنظيم", he: "🤝 ארגון" },
-    "🕵️ NETWORKS": { ar: "🕵️ الشبكات", he: "🕵️ רשתות" },
-    "🌐 REGIONAL CONTACTS": { ar: "🌐 الاتصالات الإقليمية", he: "🌐 קשרים אזוריים" },
-    "📜 CHRONICLE": { ar: "📜 السجل التاريخي", he: "📜 כרוניקה" },
+    "BULLETIN": { ar: "النشرة", he: "עלון" },
+    "LEADERSHIP": { ar: "القيادة", he: "הנהגה" },
+    "POLITICS": { ar: "السياسة", he: "פוליטיקה" },
+    "RESOURCES": { ar: "الموارد", he: "משאבים" },
+    "DISTRICTS": { ar: "المناطق", he: "מחוזות" },
+    "ORGANIZATION": { ar: "التنظيم", he: "ארגון" },
+    "NETWORKS": { ar: "الشبكات", he: "רשתות" },
+    "REGIONAL CONTACTS": { ar: "الاتصالات الإقليمية", he: "קשרים אזוריים" },
+    "CHRONICLE": { ar: "السجل التاريخي", he: "כרוניקה" },
     "Leadership": { ar: "القيادة", he: "הנהגה" },
     "Political & Mandate Figures": { ar: "الشخصيات السياسية وشخصيات الانتداب", he: "דמויות פוליטיות ודמויות המנדט" },
     "Historical baseline & scenario note": { ar: "الخلفية التاريخية وملاحظات السيناريو", he: "רקע היסטורי והערות על התרחיש" },
     "Historical baseline, 25 April 1936": { ar: "الخلفية التاريخية، 25 أبريل 1936", he: "הרקע ההיסטורי, 25 באפריל 1936" },
     "Bulletin": { ar: "النشرة", he: "עלון" },
     "The Jerusalem Bulletin": { ar: "نشرة القدس", he: "עלון ירושלים" },
-    "✊ Political Voices": { ar: "✊ أصوات سياسية", he: "✊ קולות פוליטיים" },
-    "📜 Community Notices": { ar: "📜 إعلانات المجتمع", he: "📜 הודעות הקהילה" },
+    "Political Voices": { ar: "أصوات سياسية", he: "קולות פוליטיים" },
+    "Community Notices": { ar: "إعلانات المجتمع", he: "הודעות הקהילה" },
     "Palestine • April 1936 • Historical baseline; later headlines are simulated": {
         ar: "فلسطين • أبريل 1936 • خلفية تاريخية؛ العناوين اللاحقة محاكاة",
         he: "פלסטין • אפריל 1936 • רקע היסטורי; הכותרות המאוחרות הן סימולציה"
@@ -68,11 +70,11 @@ const PALESTINE_LOCALE_MESSAGES = {
     "Leadership Continuity & Political Skills": { ar: "استمرارية القيادة والمهارات السياسية", he: "רציפות הנהגה ומיומנויות פוליטיות" },
     "ARAB HIGHER COMMITTEE — LEADERSHIP NETWORK": { ar: "اللجنة العربية العليا — شبكة القيادة", he: "הוועד הערבי העליון — רשת הנהגה" },
     "Leadership & Community Activities": { ar: "أنشطة القيادة والمجتمع", he: "פעילויות הנהגה וקהילה" },
-    "🗣️ Convene political leaders": { ar: "🗣️ اجمع القادة السياسيين", he: "🗣️ כינוס מנהיגים פוליטיים" },
-    "🌿 Visit local communities": { ar: "🌿 زُر المجتمعات المحلية", he: "🌿 ביקור בקהילות מקומיות" },
-    "🤝 Meet civic organizers": { ar: "🤝 التقِ بالمنظمين المدنيين", he: "🤝 פגישה עם מארגנים אזרחיים" },
+    "Convene political leaders": { ar: "اجمع القادة السياسيين", he: "כינוס מנהיגים פוליטיים" },
+    "Visit local communities": { ar: "زُر المجتمعات المحلية", he: "ביקור בקהילות מקומיות" },
+    "Meet civic organizers": { ar: "التقِ بالمنظمين المدنيين", he: "פגישה עם מארגנים אזרחיים" },
     "Community Leadership Proposals": { ar: "مقترحات القيادة المجتمعية", he: "הצעות להנהגת הקהילה" },
-    "🏛️ Political Organizations & Networks": { ar: "🏛️ المنظمات والشبكات السياسية", he: "🏛️ ארגונים ורשתות פוליטיים" },
+    "Political Organizations & Networks": { ar: "المنظمات والشبكات السياسية", he: "ארגונים ורשתות פוליטיים" },
     "Leadership and Community Connections": { ar: "روابط القيادة والمجتمع", he: "קשרי הנהגה וקהילה" },
     "POLITICAL ORGANIZATION & INFLUENCE": { ar: "التنظيم والنفوذ السياسيان", he: "ארגון והשפעה פוליטיים" },
     "Mandate Political Framework": { ar: "الإطار السياسي للانتداب", he: "המסגרת הפוליטית של המנדט" },
@@ -82,8 +84,8 @@ const PALESTINE_LOCALE_MESSAGES = {
     "Committee Funds & Public Resources": { ar: "أموال اللجنة والموارد العامة", he: "כספי הוועד ומשאבים ציבוריים" },
     "Seek community contributions (+P£1M)": { ar: "اطلب مساهمات مجتمعية (+مليون جنيه)", he: "בקשת תרומות מהקהילה (+מיליון ל״פ)" },
     "Seek major contributions (+P£5M)": { ar: "اطلب مساهمات كبيرة (+5 ملايين جنيه)", he: "בקשת תרומות גדולות (+5 מיליון ל״פ)" },
-    "📈 Increase local contributions": { ar: "📈 زد المساهمات المحلية", he: "📈 הגדלת התרומות המקומיות" },
-    "📉 Reduce local contributions": { ar: "📉 خفّض المساهمات المحلية", he: "📉 צמצום התרומות המקומיות" },
+    "Increase local contributions": { ar: "زد المساهمات المحلية", he: "הגדלת התרומות המקומיות" },
+    "Reduce local contributions": { ar: "خفّض المساهمات المحلية", he: "צמצום התרומות המקומיות" },
     "Local Businesses and Agricultural Cooperatives": { ar: "الأعمال المحلية والتعاونيات الزراعية", he: "עסקים מקומיים וקואופרטיבים חקלאיים" },
     "Strategic Commodities & Global Market": { ar: "السلع الاستراتيجية والسوق العالمية", he: "סחורות אסטרטגיות והשוק העולמי" },
     "Community Works": { ar: "الأشغال المجتمعية", he: "עבודות קהילתיות" },
@@ -150,12 +152,12 @@ const PALESTINE_LOCALE_MESSAGES = {
     "BEGIN CAMPAIGN": { ar: "ابدأ الحملة", he: "התחלת הקמפיין" },
     "LOAD CAMPAIGN SAVE": { ar: "تحميل حفظ الحملة", he: "טעינת שמירת קמפיין" },
     "CAMPAIGN MENU": { ar: "قائمة الحملة", he: "תפריט הקמפיין" },
-    "💾 Save Game (Browser Autosave)": { ar: "💾 احفظ اللعبة (حفظ تلقائي بالمتصفح)", he: "💾 שמירת משחק (שמירה אוטומטית בדפדפן)" },
-    "📜 Save As File (.json)": { ar: "📜 احفظ كملف (.json)", he: "📜 שמירה כקובץ (.json)" },
-    "📂 Load Save File": { ar: "📂 حمّل ملف حفظ", he: "📂 טעינת קובץ שמירה" },
-    "⚙️ Settings & Debug Mode": { ar: "⚙️ الإعدادات ووضع التصحيح", he: "⚙️ הגדרות ומצב ניפוי שגיאות" },
-    "🏛️ Return to Title Screen": { ar: "🏛️ العودة إلى شاشة العنوان", he: "🏛️ חזרה למסך הפתיחה" },
-    "▶ Resume Game": { ar: "▶ استأنف اللعبة", he: "▶ חזרה למשחק" },
+    "Save Game (Browser Autosave)": { ar: "احفظ اللعبة (حفظ تلقائي بالمتصفح)", he: "שמירת משחק (שמירה אוטומטית בדפדפן)" },
+    "Save As File (.json)": { ar: "احفظ كملف (.json)", he: "שמירה כקובץ (.json)" },
+    "Load Save File": { ar: "حمّل ملف حفظ", he: "טעינת קובץ שמירה" },
+    "Settings & Debug Mode": { ar: "الإعدادات ووضع التصحيح", he: "הגדרות ומצב ניפוי שגיאות" },
+    "Return to Title Screen": { ar: "العودة إلى شاشة العنوان", he: "חזרה למסך הפתיחה" },
+    "Resume Game": { ar: "استأنف اللعبة", he: "חזרה למשחק" },
     "RETURN TO TITLE SCREEN?": { ar: "هل تريد العودة إلى شاشة العنوان؟", he: "לחזור למסך הפתיחה?" },
     "Enable Developer Debug Console": { ar: "فعّل وحدة تصحيح المطور", he: "הפעלת מסוף ניפוי למפתחים" },
     "SYSTEM SETTINGS & DEVELOPER DEBUG": { ar: "إعدادات النظام وتصحيح المطور", he: "הגדרות מערכת וניפוי למפתחים" },
@@ -498,7 +500,7 @@ const PALESTINE_LOCALE_MESSAGES = {
         ar: "بدأ الإضراب العام في 19 أبريل 1936؛ وتأسست اللجنة العربية العليا لاحقاً في الشهر نفسه. أنت تقود حركة سياسية لا دولة ذات سيادة؛ وتحتفظ سلطات الانتداب البريطاني بالسلطتين الحكومية والعسكرية. ينتهي التاريخ الموثق عند بدء خيارات الحملة المحاكية؛ والنتائج والمؤشرات النموذجية ليست قياسات تاريخية.",
         he: "השביתה הכללית החלה ב־19 באפריל 1936; הוועד הערבי העליון הוקם בהמשך אותו חודש. אתם מובילים תנועה פוליטית, לא מדינה ריבונית; שלטונות המנדט הבריטי מחזיקים בסמכויות הממשל והצבא. ההיסטוריה המתועדת מסתיימת במקום שבו מתחילות בחירות הקמפיין המדומות; המדדים והתוצאות המדומים אינם מדידות היסטוריות."
     },
-    "📰 The Jerusalem Bulletin": { ar: "📰 نشرة القدس", he: "📰 עלון ירושלים" },
+    "The Jerusalem Bulletin": { ar: "نشرة القدس", he: "עלון ירושלים" },
     "APRIL 1936 EDITION": { ar: "عدد أبريل 1936", he: "מהדורת אפריל 1936" },
     "JERUSALEM • BRITISH MANDATE PALESTINE": { ar: "القدس • فلسطين تحت الانتداب البريطاني", he: "ירושלים • פלסטין תחת המנדט הבריטי" },
     "POLITICAL INFLUENCE": { ar: "النفوذ السياسي", he: "השפעה פוליטית" },
@@ -559,8 +561,8 @@ const PALESTINE_LOCALE_MESSAGES = {
         ar: "استجابة مشددة للانتداب — ظروف بداية من تاريخ بديل",
         he: "תגובת מנדט מוגברת — תנאי התחלה של היסטוריה חלופית"
     },
-    "🤝 Organize local committee": { ar: "🤝 نظّم لجنة محلية", he: "🤝 ארגון ועד מקומי" },
-    "🗣️ Hold a political meeting": { ar: "🗣️ اعقد اجتماعاً سياسياً", he: "🗣️ קיום פגישה פוליטית" },
+    "Organize local committee": { ar: "نظّم لجنة محلية", he: "ארגון ועד מקומי" },
+    "Hold a political meeting": { ar: "اعقد اجتماعاً سياسياً", he: "קיום פגישה פוליטית" },
     "Political contact:": { ar: "جهة اتصال سياسية:", he: "איש קשר פוליטי:" },
     "• Livelihood:": { ar: "• سبل العيش:", he: "• פרנסה:" },
     "Local support:": { ar: "التأييد المحلي:", he: "תמיכה מקומית:" },
@@ -902,11 +904,11 @@ function translateDynamicText(text, locale) {
             : `תרומה לסיוע רפואי משותף (${contribution[1]})`;
     }
 
-    const works = text.match(/^🏗️ Fund works in (.+) \(P£(.+)\)$/);
+    const works = text.match(/^Fund works in (.+) \(P£(.+)\)$/);
     if (works) {
         return locale === "ar"
-            ? `🏗️ موّل الأشغال في ${translateText(works[1], locale)} (P£${works[2]})`
-            : `🏗️ מימון עבודות ב${translateText(works[1], locale)} (P£${works[2]})`;
+            ? `موّل الأشغال في ${translateText(works[1], locale)} (P£${works[2]})`
+            : `מימון עבודות ב${translateText(works[1], locale)} (P£${works[2]})`;
     }
 
     const severity = text.match(/^Event Severity: (.+)$/);

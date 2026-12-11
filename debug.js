@@ -26,7 +26,7 @@ function renderDebugPanel() {
     const coupRisk = game.politics?.coupRisk || 0;
 
     panel.innerHTML = `
-        <div style="font-weight:bold; color:var(--warning); margin-bottom:8px;">🛠️ DEVELOPER DEBUG CONSOLE</div>
+        <div style="font-weight:bold; color:var(--warning); margin-bottom:8px;">${gameIconMarkup('gear')}DEVELOPER DEBUG CONSOLE</div>
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; font-size:0.75rem; margin-bottom:10px;">
             <div>Year: <strong>${currentYear}</strong></div>
             <div>Active Characters: <strong>${activeChars}</strong></div>

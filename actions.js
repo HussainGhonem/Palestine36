@@ -2215,7 +2215,7 @@ function openCharModal(id) {
             const rel = game.getRelation(c.id, other.id);
             const color = rel.value >= 40 ? 'var(--success)' : (rel.value <= -40 ? 'var(--danger)' : 'var(--accent-gold)');
             relHtml += `<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.68rem; padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.05);">`;
-            relHtml += `<span><strong>${other.name}</strong> (${rel.type}${rel.alliance ? ' 🤝' : ''})</span>`;
+            relHtml += `<span><strong>${other.name}</strong> (${rel.type}${rel.alliance ? ` ${gameIconMarkup('olivebranch')}` : ''})</span>`;
             relHtml += `<span style="color:${color};">Love:${rel.love ?? 50} Respect:${rel.respect ?? 50} Fear:${rel.fear ?? 10} Trust:${rel.trust ?? 30} Jealousy:${rel.jealousy ?? 20}</span>`;
             relHtml += `</div>`;
         });
@@ -2228,7 +2228,7 @@ function openCharModal(id) {
 
         let actionBtns = '';
         if (game.isCharacterDeceased(c)) {
-            actionBtns = `<div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--text-muted);">✝️ Deceased Historical Character</div>`;
+            actionBtns = `<div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--text-muted);">${gameIconMarkup('justice')}Deceased Historical Character</div>`;
         } else if (isSelf && game.theme?.id === "palestine-1936") {
             actionBtns = `
                 <div style="grid-column:1/-1;text-align:center;padding:8px;color:var(--accent-gold);font-weight:bold;">Community Political Lead (You)</div>
@@ -2236,16 +2236,16 @@ function openCharModal(id) {
             `;
         } else if (isSelf) {
             actionBtns = `
-                <div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--accent-gold); font-weight:bold;">👑 Reigning Sovereign (Active Player)</div>
-                <button class="action-btn" onclick="patronizeClergy(${c.id})" ${c.piety < 25 ? 'disabled' : ''}>⛪ Patronize Clergy (-25 Piety, +4 Legitimacy)</button>
-                ${c.married ? `<button class="action-btn" onclick="divorceCharacter(${c.id})">📜 Divorce (${c.piety >= 10 ? '10 Piety' : '$0.5B'})</button>` : ''}
+                <div style="grid-column:1/-1; text-align:center; padding:8px; color:var(--accent-gold); font-weight:bold;">${gameIconMarkup('prestige')}Reigning Sovereign (Active Player)</div>
+                <button class="action-btn" onclick="patronizeClergy(${c.id})" ${c.piety < 25 ? 'disabled' : ''}>${gameIconMarkup('book')}Patronize Clergy (-25 Piety, +4 Legitimacy)</button>
+                ${c.married ? `<button class="action-btn" onclick="divorceCharacter(${c.id})">${gameIconMarkup('document')}Divorce (${c.piety >= 10 ? '10 Piety' : '$0.5B'})</button>` : ''}
             `;
         } else if (c.status === "Imprisoned" && game.theme?.id === "palestine-1936") {
             actionBtns = `<button class="action-btn" onclick="petitionDetaineeRelease(${c.id})">Petition Mandate authorities for release</button>`;
         } else if (c.status === "Imprisoned") {
             actionBtns = `
-                <button class="action-btn" onclick="charAction(${c.id}, 'pardon')">🕊️ Royal Pardon</button>
-                <button class="action-btn" onclick="charAction(${c.id}, 'execute')">☠️ Execute Treason</button>
+                <button class="action-btn" onclick="charAction(${c.id}, 'pardon')">${gameIconMarkup('peace')}Royal Pardon</button>
+                <button class="action-btn" onclick="charAction(${c.id}, 'execute')">${gameIconMarkup('justice')}Execute Treason</button>
             `;
         } else if (game.theme?.id === "palestine-1936") {
             actionBtns = `
@@ -2255,17 +2255,17 @@ function openCharModal(id) {
             `;
         } else {
             actionBtns = `
-                ${c.houseId === game.characters.find(ch => ch.id === game.dynasty?.headId)?.houseId && c.type === "family" ? `<button class="action-btn" onclick="designateDynasticHeir(${c.id})">👑 Designate Dynastic Heir</button>` : ''}
-                <button class="action-btn" onclick="charAction(${c.id}, 'dinner')">🍷 Host Dinner (-$0.1B)</button>
-                <button class="action-btn" onclick="charAction(${c.id}, 'bribe')">💰 Bribe (-$0.3B)</button>
-                ${game.theme?.id !== "palestine-1936" ? `<button class="action-btn" onclick="charAction(${c.id}, 'arrest')">🚨 Order Arrest</button>` : ''}
-                <button class="action-btn" onclick="charAction(${c.id}, 'wiretap')">👁️ Electronic Wiretap</button>
-                <button class="action-btn" onclick="charAction(${c.id}, 'marriage')">💍 Dynastic Alliance</button>
-                <button class="action-btn" onclick="charAction(${c.id}, 'plot')">🗡️ Covert Strike (-150P)</button>
-                <button class="action-btn" onclick="charAction(${c.id}, 'title')">📜 Confer Title</button>
+                ${c.houseId === game.characters.find(ch => ch.id === game.dynasty?.headId)?.houseId && c.type === "family" ? `<button class="action-btn" onclick="designateDynasticHeir(${c.id})">${gameIconMarkup('prestige')}Designate Dynastic Heir</button>` : ''}
+                <button class="action-btn" onclick="charAction(${c.id}, 'dinner')">${gameIconMarkup('chat')}Host Dinner (-$0.1B)</button>
+                <button class="action-btn" onclick="charAction(${c.id}, 'bribe')">${gameIconMarkup('wealth')}Bribe (-$0.3B)</button>
+                ${game.theme?.id !== "palestine-1936" ? `<button class="action-btn" onclick="charAction(${c.id}, 'arrest')">${gameIconMarkup('justice')}Order Arrest</button>` : ''}
+                <button class="action-btn" onclick="charAction(${c.id}, 'wiretap')">${gameIconMarkup('eye')}Electronic Wiretap</button>
+                <button class="action-btn" onclick="charAction(${c.id}, 'marriage')">${gameIconMarkup('diplomacy')}Dynastic Alliance</button>
+                <button class="action-btn" onclick="charAction(${c.id}, 'plot')">${gameIconMarkup('war')}Covert Strike (-150P)</button>
+                <button class="action-btn" onclick="charAction(${c.id}, 'title')">${gameIconMarkup('document')}Confer Title</button>
                 ${isAllied ? 
-                    `<button class="action-btn" onclick="breakAllianceWith(${c.id})">💔 Break Alliance</button>` :
-                    `<button class="action-btn" onclick="formAllianceWith(${c.id})">🤝 Form Alliance</button>`
+                    `<button class="action-btn" onclick="breakAllianceWith(${c.id})">${gameIconMarkup('diplomacy')}Break Alliance</button>` :
+                    `<button class="action-btn" onclick="formAllianceWith(${c.id})">${gameIconMarkup('olivebranch')}Form Alliance</button>`
                 }
             `;
         }
@@ -2901,7 +2901,7 @@ function nationalizeCorporation(corpId) {
         desc: `Are you sure you want to seize corporate assets of ${corp.name}? You will gain $${(corp.valuation * 0.4).toFixed(1)}B in immediate treasury revenue, BUT Oligarch loyalty will drop to 0% and military coup risk will spike!`,
         choices: [
             {
-                text: `⚡ Confirm Seizure (+$${(corp.valuation * 0.4).toFixed(1)}B Treasury)`,
+                text: `Confirm Seizure (+$${(corp.valuation * 0.4).toFixed(1)}B Treasury)`,
                 act: () => {
                     const bounty = +(corp.valuation * 0.4).toFixed(1);
                     game.realm.treasury += bounty;

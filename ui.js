@@ -2,6 +2,47 @@
 
 let currentMediaOutlet = 'state';
 let lastCampaignUndo = null;
+const GAME_ICON_ASSETS = Object.freeze({
+    mail: 'mail',
+    prestige: 'prestige',
+    organization: 'organization',
+    wealth: 'wealth',
+    map: 'map',
+    network: 'network',
+    diplomacy: 'diplomacy',
+    book: 'book',
+    chat: 'chat',
+    olivebranch: 'olivebranch',
+    economy: 'economy',
+    justice: 'justice',
+    peace: 'peace',
+    war: 'war',
+    document: 'document',
+    gear: 'gear',
+    capital: 'capital',
+    flag: 'flag',
+    infrastructure: 'infrastructure',
+    fort: 'fort',
+    industry: 'industry',
+    science: 'science',
+    eye: 'eye',
+    zoom: 'zoom',
+    goods: 'goods',
+    wheat: 'wheat',
+    medic: 'medic',
+    calendar: 'calendar'
+});
+
+function getGameIconPath(name) {
+    const assetName = GAME_ICON_ASSETS[name];
+    return assetName ? `icons/ui/${assetName}.png` : null;
+}
+
+function gameIconMarkup(name) {
+    const path = getGameIconPath(name);
+    if (!path) throw new RangeError(`Unknown game icon: ${name}`);
+    return `<img class="game-icon" src="${path}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;
+}
 
 function setSafeText(id, text) {
     const el = document.getElementById(id);
@@ -578,7 +619,10 @@ function updateUI() {
         : `Other political organizations: ${Math.round(100 - leadSupport)}%`);
     const supportMetricLabel = document.getElementById('campaign-lead-party');
     if (supportMetricLabel) supportMetricLabel.textContent = `${jewishCampaign ? 'Jewish Agency' : 'Arab Higher Committee'} (modeled support): ${Math.round(leadSupport)}%`;
-    setSafeText('campaign-actions-title', jewishCampaign ? 'Jewish Community Council & Political Conduct' : 'Political Movement & Campaign Conduct');
+    const campaignActionsTitle = document.getElementById('campaign-actions-title');
+    if (campaignActionsTitle) {
+        campaignActionsTitle.innerHTML = `${gameIconMarkup('flag')}${jewishCampaign ? 'Jewish Community Council & Political Conduct' : 'Political Movement & Campaign Conduct'}`;
+    }
     setSafeText('dynasty-view-title', jewishCampaign ? 'JEWISH AGENCY — COMMUNITY COUNCIL' : 'ARAB HIGHER COMMITTEE — LEADERSHIP NETWORK');
     setSafeText('succession-dashboard-title', jewishCampaign ? 'Agency Leadership & Community Organization' : 'Leadership Continuity & Political Skills');
     setSafeText('dyn-prestige-label', jewishCampaign ? 'Agency Standing' : 'Movement Standing');
@@ -698,7 +742,7 @@ function renderCourt() {
                     <span class="char-name">${c.name} (${c.age}) ${statusBadge}</span>
                     <span class="char-opinion" style="color:${color}">${c.isPlayer ? 'YOU' : c.opinion + ' Op.'}</span>
                 </div>
-                <div class="char-role">${c.role} • <small style="color:var(--accent-gold);">${lifeStage}</small> • ${c.gender || 'Unknown'} ${c.married ? '• 💍' : ''}</div>
+                <div class="char-role">${c.role} • <small style="color:var(--accent-gold);">${lifeStage}</small> • ${c.gender || 'Unknown'} ${c.married ? `• ${gameIconMarkup('diplomacy')}Married` : ''}</div>
                 <div class="char-metrics">
                     <span>Dip ${c.stats?.diplomacy || 0}</span>
                     <span>Mar ${c.stats?.martial || 0}</span>
@@ -837,8 +881,8 @@ function renderCorporations() {
                 <div style="font-size:0.78rem; margin:4px 0;">Valuation: <strong style="color:white">$${c.valuation}B</strong></div>
                 <div style="font-size:0.72rem; color:var(--accent-blue); margin-bottom:8px;">Lobbying Influence: <strong>${c.influence}%</strong></div>
                 <div style="display:flex; gap:6px;">
-                    <button class="action-btn" style="flex:1; font-size:0.7rem; text-align:center;" onclick="investInCorporation('${c.id}')">📈 Invest $0.5B</button>
-                    <button class="action-btn primary" style="flex:1; font-size:0.7rem; text-align:center; border-color:var(--danger);" onclick="nationalizeCorporation('${c.id}')">⚡ Nationalize</button>
+                    <button class="action-btn" style="flex:1; font-size:0.7rem; text-align:center;" onclick="investInCorporation('${c.id}')">${gameIconMarkup('economy')}Invest $0.5B</button>
+                    <button class="action-btn primary" style="flex:1; font-size:0.7rem; text-align:center; border-color:var(--danger);" onclick="nationalizeCorporation('${c.id}')">${gameIconMarkup('industry')}Nationalize</button>
                 </div>
             </div>
         `;
@@ -1193,13 +1237,13 @@ function renderDiplomacyPowers() {
                 <p style="font-size:0.68rem; color:${statusColor}; margin-bottom:8px;">Status: <strong>${status}</strong> • Tension ${p.borderTension || 0}%</p>
                 <div style="display:grid; gap:6px;">
                     ${game.theme?.id === "palestine-1936"
-        ? `<button class="action-btn" style="width:100%; text-align:center;" onclick="negotiateTreaty('${p.id}')">🤝 Seek political support</button>`
+        ? `<button class="action-btn" style="width:100%; text-align:center;" onclick="negotiateTreaty('${p.id}')">${gameIconMarkup('diplomacy')}Seek political support</button>`
         : `
-                    <button class="action-btn" style="width:100%; text-align:center;" onclick="negotiateTreaty('${p.id}')">🤝 Embassy</button>
-                    <button class="action-btn" style="width:100%; text-align:center;" onclick="signEconomicAgreement('${p.id}')">💼 Economic Pact</button>
-                    <button class="action-btn" style="width:100%; text-align:center;" onclick="imposeSanctions('${p.id}')">🛑 ${p.embargo ? 'Lift Sanctions' : 'Sanctions'}</button>
-                    <button class="action-btn" style="width:100%; text-align:center;" onclick="imposeBoycott('${p.id}')">🚫 ${p.boycotted ? 'Lift Boycott' : 'Boycott'}</button>
-                    <button class="action-btn primary" style="width:100%; text-align:center;" onclick="${p.war ? `offerCeasefire('${p.id}')` : `declareWarOnPower('${p.id}')`}">${p.war ? '🕊️ Ceasefire' : '⚔️ Declare War'}</button>
+                    <button class="action-btn" style="width:100%; text-align:center;" onclick="negotiateTreaty('${p.id}')">${gameIconMarkup('diplomacy')}Embassy</button>
+                    <button class="action-btn" style="width:100%; text-align:center;" onclick="signEconomicAgreement('${p.id}')">${gameIconMarkup('economy')}Economic Pact</button>
+                    <button class="action-btn" style="width:100%; text-align:center;" onclick="imposeSanctions('${p.id}')">${gameIconMarkup('justice')}${p.embargo ? 'Lift Sanctions' : 'Sanctions'}</button>
+                    <button class="action-btn" style="width:100%; text-align:center;" onclick="imposeBoycott('${p.id}')">${gameIconMarkup('goods')}${p.boycotted ? 'Lift Boycott' : 'Boycott'}</button>
+                    <button class="action-btn primary" style="width:100%; text-align:center;" onclick="${p.war ? `offerCeasefire('${p.id}')` : `declareWarOnPower('${p.id}')`}">${p.war ? `${gameIconMarkup('peace')}Ceasefire` : `${gameIconMarkup('war')}Declare War`}</button>
                     `}
                 </div>
             </div>
@@ -1359,12 +1403,12 @@ function renderMarriageProposals() {
                 </div>
                 <div style="display:flex; gap:6px;flex-wrap:wrap;">
                     ${p.isBetrothal
-                        ? `<button class="action-btn primary" style="flex:1; text-align:center;" onclick="acceptMarriageProposal(${p.id},'${p.marriageType}')">🤝 Accept Betrothal</button>`
+                        ? `<button class="action-btn primary" style="flex:1; text-align:center;" onclick="acceptMarriageProposal(${p.id},'${p.marriageType}')">${gameIconMarkup('olivebranch')}Accept Betrothal</button>`
                         : p.isPlayerArranged
-                        ? `<button class="action-btn primary" style="flex:1; text-align:center;" onclick="acceptMarriageProposal(${p.id},'${p.marriageType}')">💍 Confirm ${p.marriageType}</button>`
-                        : `<button class="action-btn primary" style="flex:1; text-align:center;" onclick="acceptMarriageProposal(${p.id},'patrilineal')">💍 Patrilineal</button>
-                           <button class="action-btn" style="flex:1; text-align:center;" onclick="acceptMarriageProposal(${p.id},'matrilineal')">💍 Matrilineal</button>`}
-                    <button class="action-btn" style="flex:1; text-align:center;" onclick="rejectMarriageProposal(${p.id})">❌ Decline</button>
+                        ? `<button class="action-btn primary" style="flex:1; text-align:center;" onclick="acceptMarriageProposal(${p.id},'${p.marriageType}')">${gameIconMarkup('diplomacy')}Confirm ${p.marriageType}</button>`
+                        : `<button class="action-btn primary" style="flex:1; text-align:center;" onclick="acceptMarriageProposal(${p.id},'patrilineal')">${gameIconMarkup('diplomacy')}Patrilineal</button>
+                           <button class="action-btn" style="flex:1; text-align:center;" onclick="acceptMarriageProposal(${p.id},'matrilineal')">${gameIconMarkup('diplomacy')}Matrilineal</button>`}
+                    <button class="action-btn" style="flex:1; text-align:center;" onclick="rejectMarriageProposal(${p.id})">${gameIconMarkup('justice')}Decline</button>
                 </div>
             </div>
         `).join('');
@@ -1402,13 +1446,13 @@ function renderDynastyTreeVisualizer() {
         return `
             <div style="background:${bgCol}; border:1px solid ${borderCol}; border-radius:6px; padding:6px 10px; cursor:pointer; min-width:160px;" onclick="openCharModal(${c.id})">
                 <div style="font-weight:bold; font-size:0.8rem; color:${isRoot ? 'var(--accent-gold)' : 'white'};">
-                    ${isRoot ? '👑 ' : ''}${c.name} ${isDeceased ? '✝️' : ''}
+                    ${isRoot ? gameIconMarkup('prestige') : ''}${c.name} ${isDeceased ? gameIconMarkup('justice') : ''}
                 </div>
                 <div style="font-size:0.7rem; color:var(--text-muted);">
                     Age ${c.age} (${stage}) • ${c.role || 'Family'}
                 </div>
                 <div style="font-size:0.68rem; color:var(--accent-blue);">
-                    Claim: ${c.claimStrength || 50}% ${c.married ? '• 💍 Married' : ''}
+                    Claim: ${c.claimStrength || 50}% ${c.married ? `• ${gameIconMarkup('diplomacy')}Married` : ''}
                 </div>
             </div>
         `;
@@ -1449,7 +1493,7 @@ function renderDynastyTreeVisualizer() {
         treeHtml += `<h5 style="color:var(--text-muted); margin-bottom:4px;">Deceased Dynastic Ancestors Registry</h5>`;
         treeHtml += `<div style="display:flex; gap:8px; flex-wrap:wrap;">`;
         game.history.deceasedCharacters.forEach(dc => {
-            treeHtml += `<span style="background:#0f172a; padding:2px 6px; border-radius:3px; border:1px solid #334155; color:var(--text-muted);">✝️ ${dc.name} (Age ${dc.ageAtDeath}, ${dc.causeOfDeath})</span>`;
+            treeHtml += `<span style="background:#0f172a; padding:2px 6px; border-radius:3px; border:1px solid #334155; color:var(--text-muted);">${gameIconMarkup('justice')}${dc.name} (Age ${dc.ageAtDeath}, ${dc.causeOfDeath})</span>`;
         });
         treeHtml += `</div></div>`;
     }
@@ -1518,17 +1562,17 @@ function selectProvince(id) {
 
     const worksCost = historical ? applyDifficultyCost(PALESTINE_LOCAL_PUBLIC_WORKS_COST) : PALESTINE_LOCAL_PUBLIC_WORKS_COST;
     const investBtn = p.infra >= 100 ?
-        `<button class="action-btn" disabled style="opacity:0.5;">🏗️ Max Infrastructure Reached</button>` :
-        `<button class="action-btn" onclick="provinceAction(${p.id}, 'invest')">🏗️ ${historical ? `Fund works in ${p.name} (P£${worksCost.toFixed(2)}M)` : "Infrastructure Investment (-$0.3B, +Dev, -Unrest)"}</button>`;
+        `<button class="action-btn" disabled style="opacity:0.5;">${gameIconMarkup('infrastructure')}Max Infrastructure Reached</button>` :
+        `<button class="action-btn" onclick="provinceAction(${p.id}, 'invest')">${gameIconMarkup('infrastructure')}${historical ? `Fund works in ${p.name} (P£${worksCost.toFixed(2)}M)` : "Infrastructure Investment (-$0.3B, +Dev, -Unrest)"}</button>`;
 
     const communityNetworkActive = historical ? p.hasCommunityNetwork : p.hasGarrison;
     const garrisonBtn = communityNetworkActive ?
-        `<button class="action-btn" disabled style="opacity:0.5;">${historical ? "Local committee active" : "🛡️ Security Forces Active"}</button>` :
-        `<button class="action-btn" onclick="provinceAction(${p.id}, '${historical ? "network" : "garrison"}')">🤝 ${historical ? "Organize local committee" : "Deploy Gendarmerie Watch (-Unrest, -Loyalty)"}</button>`;
+        `<button class="action-btn" disabled style="opacity:0.5;">${historical ? "Local committee active" : `${gameIconMarkup('fort')}Security Forces Active`}</button>` :
+        `<button class="action-btn" onclick="provinceAction(${p.id}, '${historical ? "network" : "garrison"}')">${gameIconMarkup(historical ? 'organization' : 'fort')}${historical ? "Organize local committee" : "Deploy Gendarmerie Watch (-Unrest, -Loyalty)"}</button>`;
 
     const taxBtn = p.actionTakenThisMonth ?
-        `<button class="action-btn" disabled style="opacity:0.5;">💰 Decrees Executed This Month</button>` :
-        `<button class="action-btn" onclick="provinceAction(${p.id}, 'tax')">${historical ? "🗣️ Hold a political meeting" : "💰 Levy Emergency Duties (+$0.2B, +Unrest)"}</button>`;
+        `<button class="action-btn" disabled style="opacity:0.5;">${gameIconMarkup('wealth')}Decrees Executed This Month</button>` :
+        `<button class="action-btn" onclick="provinceAction(${p.id}, 'tax')">${gameIconMarkup(historical ? 'chat' : 'wealth')}${historical ? "Hold a political meeting" : "Levy Emergency Duties (+$0.2B, +Unrest)"}</button>`;
 
     details.innerHTML = `
         <div>
@@ -1653,10 +1697,10 @@ function renderProjects() {
     grid.innerHTML = "";
     game.projects.forEach(p => {
         let statusBtn = p.progress >= 100 ?
-            `<button class="action-btn" style="width:100%; text-align:center;" disabled>✅ Works Completed</button>` :
+            `<button class="action-btn" style="width:100%; text-align:center;" disabled>${gameIconMarkup('infrastructure')}Works Completed</button>` :
             (p.active ?
-                `<button class="action-btn" style="width:100%; text-align:center; border-color:var(--accent-gold);" disabled>⚙️ In Construction (${p.progress}%)</button>` :
-                `<button class="action-btn" style="width:100%; text-align:center;" onclick="startProject(${p.id})">🏗️ ${game.theme?.id === "palestine-1936" ? `Begin works (${formatCampaignMoney(p.cost, 1)})` : `Authorize ($${p.cost}B)`}</button>`);
+                `<button class="action-btn" style="width:100%; text-align:center; border-color:var(--accent-gold);" disabled>${gameIconMarkup('industry')}In Construction (${p.progress}%)</button>` :
+                `<button class="action-btn" style="width:100%; text-align:center;" onclick="startProject(${p.id})">${gameIconMarkup('infrastructure')}${game.theme?.id === "palestine-1936" ? `Begin works (${formatCampaignMoney(p.cost, 1)})` : `Authorize ($${p.cost}B)`}</button>`);
 
         grid.innerHTML += `
             <div class="dash-card">
@@ -1675,10 +1719,10 @@ function renderBlackProjects() {
     grid.innerHTML = "";
     game.blackProjects.forEach(bp => {
         let statusBtn = bp.progress >= 100 ?
-            `<button class="action-btn" style="width:100%; text-align:center;" disabled>⚡ Operational</button>` :
+            `<button class="action-btn" style="width:100%; text-align:center;" disabled>${gameIconMarkup('industry')}Operational</button>` :
             (bp.active ?
-                `<button class="action-btn" style="width:100%; text-align:center; border-color:var(--danger);" disabled>🔬 Classified R&D (${bp.progress}%)</button>` :
-                `<button class="action-btn primary" style="width:100%; text-align:center;" onclick="startBlackProject('${bp.id}')">☣️ Authorize ($${bp.cost}B)</button>`);
+                `<button class="action-btn" style="width:100%; text-align:center; border-color:var(--danger);" disabled>${gameIconMarkup('science')}Classified R&amp;D (${bp.progress}%)</button>` :
+                `<button class="action-btn primary" style="width:100%; text-align:center;" onclick="startBlackProject('${bp.id}')">${gameIconMarkup('science')}Authorize ($${bp.cost}B)</button>`);
 
         grid.innerHTML += `
             <div class="dash-card" style="border-color: rgba(239, 68, 68, 0.3);">
@@ -1760,10 +1804,10 @@ function renderFactions() {
 
         const surveillanceBtnText = f.underSurveillance 
             ? `Cancel Surveillance (-$${monthlyCost}B/mo)` 
-            : `👁️ Surveillance ($${setupCost}B + $${monthlyCost}B/mo)`;
+            : `${gameIconMarkup('eye')}Surveillance ($${setupCost}B + $${monthlyCost}B/mo)`;
         const factionActions = game.theme?.id === "palestine-1936"
-            ? `<button class="action-btn" onclick="mollifyFaction(${f.id})">🤝 Support local priorities (P£0.3M)</button>`
-            : `<button class="action-btn" onclick="mollifyFaction(${f.id})" ${isConcessionOnCooldown ? 'disabled' : ''}>💰 Concession ($0.3B) ${isConcessionOnCooldown ? '(Cooldown)' : ''}</button>
+            ? `<button class="action-btn" onclick="mollifyFaction(${f.id})">${gameIconMarkup('olivebranch')}Support local priorities (P£0.3M)</button>`
+            : `<button class="action-btn" onclick="mollifyFaction(${f.id})" ${isConcessionOnCooldown ? 'disabled' : ''}>${gameIconMarkup('wealth')}Concession ($0.3B) ${isConcessionOnCooldown ? '(Cooldown)' : ''}</button>
                <button class="action-btn" onclick="toggleSurveillance(${f.id})">${surveillanceBtnText}</button>`;
 
         grid.innerHTML += `
@@ -1919,7 +1963,7 @@ function renderIntelligenceDashboard() {
                         <span>Evidence: <strong>${typeof r.evidence === 'number' ? r.evidence : 0}%</strong></span>
                         <span>Threat Level: <strong style="color:var(--danger)">${r.risk}</strong></span>
                     </div>
-                    <button class="action-btn primary" style="width:100%; text-align:center;" onclick="investigateRumor(${r.id})">🔍 Investigate Rumor (-$0.2B)</button>
+                    <button class="action-btn primary" style="width:100%; text-align:center;" onclick="investigateRumor(${r.id})">${gameIconMarkup('zoom')}Investigate Rumor (-$0.2B)</button>
                 </div>
             `).join('');
         }
@@ -2061,7 +2105,7 @@ function renderRevolutionDashboard() {
         const ldr = game.characters.find(c => c.id === lid && !game.isCharacterDeceased(c));
         if (!ldr) return '';
         const statusColor = ldr.status === 'Imprisoned' ? 'var(--danger)' : ldr.exiled ? '#a78bfa' : '#34d399';
-        const statusLabel = ldr.status === 'Imprisoned' ? '🔒 IMPRISONED' : ldr.exiled ? '✈️ EXILED' : '⚡ ACTIVE';
+        const statusLabel = ldr.status === 'Imprisoned' ? `${gameIconMarkup('justice')}IMPRISONED` : ldr.exiled ? `${gameIconMarkup('flag')}EXILED` : 'ACTIVE';
         return `
             <div style="background:#0f172a;border:1px solid ${stageColor};border-radius:8px;padding:10px;margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -2072,11 +2116,11 @@ function renderRevolutionDashboard() {
                 <div style="font-size:0.72rem;color:#64748b;margin-bottom:8px;">Popularity ${ldr.popularity || ldr.publicSupport || 0}% • Influence ${ldr.influence || ldr.militarySupport || 0}%</div>
                 ${!palestineScenario && ldr.status !== 'Imprisoned' && !ldr.exiled ? `
                 <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                    <button onclick="revActionNegotiate(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#1e3a5f;border:none;color:#93c5fd;border-radius:4px;cursor:pointer;">🤝 Negotiate</button>
-                    <button onclick="revActionSurveil(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#1c2f3a;border:none;color:#67e8f9;border-radius:4px;cursor:pointer;">🔭 Surveil</button>
-                    <button onclick="revActionArrest(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#3b0a0a;border:none;color:#fca5a5;border-radius:4px;cursor:pointer;">🔒 Arrest</button>
-                    <button onclick="revActionExile(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#2d1f5e;border:none;color:#c4b5fd;border-radius:4px;cursor:pointer;">✈️ Exile</button>
-                    <button onclick="revActionCoopt(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#14352e;border:none;color:#6ee7b7;border-radius:4px;cursor:pointer;">🎖️ Co-opt</button>
+                    <button onclick="revActionNegotiate(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#1e3a5f;border:none;color:#93c5fd;border-radius:4px;cursor:pointer;">${gameIconMarkup('diplomacy')}Negotiate</button>
+                    <button onclick="revActionSurveil(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#1c2f3a;border:none;color:#67e8f9;border-radius:4px;cursor:pointer;">${gameIconMarkup('eye')}Surveil</button>
+                    <button onclick="revActionArrest(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#3b0a0a;border:none;color:#fca5a5;border-radius:4px;cursor:pointer;">${gameIconMarkup('justice')}Arrest</button>
+                    <button onclick="revActionExile(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#2d1f5e;border:none;color:#c4b5fd;border-radius:4px;cursor:pointer;">${gameIconMarkup('flag')}Exile</button>
+                    <button onclick="revActionCoopt(${ldr.id})" style="font-size:0.68rem;padding:3px 7px;background:#14352e;border:none;color:#6ee7b7;border-radius:4px;cursor:pointer;">${gameIconMarkup('prestige')}Co-opt</button>
                 </div>` : ''}
             </div>
         `;
@@ -2084,7 +2128,7 @@ function renderRevolutionDashboard() {
 
     const orgList = r.organizations.map(o => `
         <div style="background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:8px;margin-bottom:6px;font-size:0.75rem;">
-            <div style="font-weight:700;color:#fbbf24;">${o.discovered ? '🔓' : '🕳️'} ${o.name}</div>
+            <div style="font-weight:700;color:#fbbf24;">${o.discovered ? gameIconMarkup('eye') : gameIconMarkup('network')}${o.name}</div>
             <div style="color:#64748b;">${o.ideology} • Support ${o.support}% • Org ${o.organization}% • Armed Cells: ${o.armedCells || 0}</div>
         </div>
     `).join('');
@@ -2096,7 +2140,7 @@ function renderRevolutionDashboard() {
         if (!cell.province) cell.province = provinceName;
         return `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;background:#0f172a;border:1px solid #1e293b;border-radius:5px;font-size:0.72rem;margin-bottom:4px;">
-            <span style="color:#94a3b8;">${cell.armed ? '⚔️' : '🕳️'} ${provinceName}</span>
+            <span style="color:#94a3b8;">${cell.armed ? gameIconMarkup('war') : gameIconMarkup('network')}${provinceName}</span>
             <span style="color:#64748b;">Str ${cell.strength}% • Sec ${cell.secrecy}%</span>
         </div>
     `;
@@ -2214,7 +2258,7 @@ function renderRevolutionDashboard() {
                 <div>
                     <div style="font-size:0.65rem;color:#64748b;text-transform:uppercase;letter-spacing:2px;">${palestineScenario ? "PALESTINE CAMPAIGN" : "REVOLUTIONARY CRISIS ENGINE"}</div>
                     <div style="font-size:1.1rem;font-weight:800;color:#f1f5f9;margin-top:2px;">
-                        ${jewishCampaign ? 'JEWISH AGENCY COMMUNITY CAMPAIGN' : r.revolutionSucceeded ? (palestineScenario ? '🔴 INTERIM ADMINISTRATION' : '🔴 NEW REGIME') : (r.active ? (palestineScenario ? (r.revolutionDeclared ? '⚑ REVOLUTION DECLARED' : 'GENERAL STRIKE & POLITICAL ORGANIZING') : '⚑ REVOLUTION ACTIVE') : (r.crushed ? '⚔️ MOVEMENT SUPPRESSED' : '● DORMANT'))}
+                        ${jewishCampaign ? 'JEWISH AGENCY COMMUNITY CAMPAIGN' : r.revolutionSucceeded ? `${gameIconMarkup('flag')}${palestineScenario ? 'INTERIM ADMINISTRATION' : 'NEW REGIME'}` : (r.active ? `${gameIconMarkup('flag')}${palestineScenario ? (r.revolutionDeclared ? 'REVOLUTION DECLARED' : 'GENERAL STRIKE & POLITICAL ORGANIZING') : 'REVOLUTION ACTIVE'}` : (r.crushed ? `${gameIconMarkup('war')}MOVEMENT SUPPRESSED` : 'DORMANT'))}
                     </div>
                 </div>
                 <div style="text-align:right;">
@@ -2224,7 +2268,7 @@ function renderRevolutionDashboard() {
                 </div>
             </div>
 
-            ${fervor >= 80 ? `<div style="background:#3b0a0a;border:1px solid #dc2626;border-radius:6px;padding:8px;margin-bottom:12px;font-size:0.75rem;color:#fca5a5;">⚠️ ${palestineScenario ? "MANDATE PRESSURE" : "REVOLUTIONARY PRESSURE"}: <strong>${fervor}%</strong>${!palestineScenario && fervor >= 100 ? ' — CRITICAL: MOVEMENT ACTIVATING' : ''}</div>` : ''}
+            ${fervor >= 80 ? `<div style="background:#3b0a0a;border:1px solid #dc2626;border-radius:6px;padding:8px;margin-bottom:12px;font-size:0.75rem;color:#fca5a5;">${gameIconMarkup('fort')}${palestineScenario ? "MANDATE PRESSURE" : "REVOLUTIONARY PRESSURE"}: <strong>${fervor}%</strong>${!palestineScenario && fervor >= 100 ? ' — CRITICAL: MOVEMENT ACTIVATING' : ''}</div>` : ''}
             ${r.clashes ? `<div class="dash-card" style="padding:9px;margin-bottom:12px;">
                 <h4 style="color:white;margin-bottom:4px;">${palestineScenario ? "Uprising Front Progress" : "Civil War Front"} • ${r.clashes} clash(es) • Front ${r.frontScore > 0 ? '+' : ''}${r.frontScore || 0}</h4>
                 ${palestineScenario ? `<div style="font-size:0.72rem;color:#cbd5e1;margin-bottom:4px;">Reach +100 for a decisive alternate-history victory and interim-administration event; −100 or no remaining volunteers means defeat.</div>` : ""}
@@ -2287,7 +2331,7 @@ function revActionNegotiate(charId) {
     r.cooldown = Math.max(r.cooldown, 3);
     game.realm.approval += 5;
     game.realm.stability += 5;
-    log(`🤝 Opened secret negotiations with ${ldr.name}. Movement gains legitimacy from the concession.`);
+    log(`Opened secret negotiations with ${ldr.name}. Movement gains legitimacy from the concession.`);
     updateUI();
 }
 
@@ -2297,7 +2341,7 @@ function revActionSurveil(charId) {
     ldr.underSurveillance = true;
     if (game.intelligenceSystem) game.intelligenceSystem.activeWiretaps.add(charId);
     game.intelligence.domesticControl = Math.min(100, game.intelligence.domesticControl + 10);
-    log(`🔭 24/7 surveillance placed on ${ldr.name}. Intel will reveal organization structure.`);
+    log(`24/7 surveillance placed on ${ldr.name}. Intel will reveal organization structure.`);
     updateUI();
 }
 
@@ -2313,7 +2357,7 @@ function revActionArrest(charId) {
         // Martyr effect
         r.organization += 20;
         r.popularSupport += 12;
-        log(`🔒 ${ldr.name} ARRESTED AND IMPRISONED. Martyrdom effect: +20 org, +12 popular support.`);
+        log(`${ldr.name} ARRESTED AND IMPRISONED. Martyrdom effect: +20 org, +12 popular support.`);
     } else {
         r.organization += 8;
         log(`Arrest attempt on ${ldr.name} FAILED — went underground. Organization +8.`);
@@ -2409,7 +2453,7 @@ function revActionExile(charId) {
     r.organization -= 10;
     r.popularSupport -= 5;
     game.realm.treasury -= 0.05;
-    log(`✈️ ${ldr.name} forcibly exiled. Movement loses organizational capacity.`);
+    log(`${ldr.name} forcibly exiled. Movement loses organizational capacity.`);
     updateUI();
 }
 
@@ -2425,7 +2469,7 @@ function revActionCoopt(charId) {
         r.leaders = r.leaders.filter(id => id !== charId);
         r.organization -= 25;
         r.popularSupport -= 15;
-        log(`🎖️ ${ldr.name} ACCEPTED ministerial post. Co-opted — movement loses principal leader.`);
+        log(`${ldr.name} ACCEPTED ministerial post. Co-opted — movement loses principal leader.`);
         if (r.leaders.length === 0) {
             r.active = false;
             r.stage = 'dormant';
