@@ -637,21 +637,21 @@ function resolvePalestineRoleplayChoice(choiceId) {
         protectOwnFunds: () => {
             changeSupport(-penalty(1));
             game.theme.communityRelations = Math.max(0, (Number(game.theme.communityRelations) || 35) - penalty(2));
-            log("Organizers reserved the available funds for their own community services.");
+            log("Organizers kept the funds close, reserving them for services within their own community.");
         },
         supportWorkers: () => {
             changeSupport(gain(3));
             changeOrganization(gain(2));
             game.realm.gdp = Math.max(20, game.realm.gdp - 0.05);
             if (typeof recordPalestineConduct === "function") recordPalestineConduct("Supported a labor stoppage", 12);
-            log("Organizers backed the workers' stoppage; community support rose as local trade slowed.");
+            log("Organizers stood with the workers. Support rose, while local trade slowed.");
         },
         mediateWorkers: () => {
             if (jewishCampaign) campaign.diplomacy = Math.min(100, (Number(campaign.diplomacy) || 0) + gain(4));
             else game.dynasty.influence = Math.min(100, (Number(game.dynasty.influence) || 0) + gain(4));
             game.realm.stability = Math.min(100, game.realm.stability + 1);
             if (typeof recordPalestineConduct === "function") recordPalestineConduct("Mediated a labor dispute", -3);
-            log("Community leaders opened mediation and helped keep essential services operating.");
+            log("Community leaders brought both sides to the table, helping essential services continue.");
         },
         petitionCommission: () => {
             if (jewishCampaign) campaign.diplomacy = Math.min(100, (Number(campaign.diplomacy) || 0) + gain(5));
@@ -659,17 +659,17 @@ function resolvePalestineRoleplayChoice(choiceId) {
             changeSupport(gain(1));
             game.realm.legitimacy = Math.min(100, game.realm.legitimacy + 1);
             if (typeof recordPalestineConduct === "function") recordPalestineConduct("Petitioned the Mandate Commission", -4);
-            log("A civic delegation presented its case to the Mandate Commission.");
+            log("A civic delegation took its case to the Mandate Commission.");
         },
         jointMarket: () => {
             game.theme.communityRelations = Math.min(100, (Number(game.theme.communityRelations) || 35) + gain(8));
             changeSupport(gain(2));
             if (typeof recordPalestineConduct === "function") recordPalestineConduct("Supported intercommunal cooperation", -6);
-            log("Local representatives agreed to coordinate civilian market access and essential supplies.");
+            log("Local representatives agreed to work together so civilians could reach the market and essential goods could move.");
         },
         declineJointMarket: () => {
             game.theme.communityRelations = Math.max(0, (Number(game.theme.communityRelations) || 35) - penalty(3));
-            log("Representatives declined the joint initiative; the local groups continued separate arrangements.");
+            log("Representatives chose separate arrangements; each local group will continue to make its own plans.");
         }
     };
     const applyChoice = choices[choiceId];
@@ -711,8 +711,9 @@ function processPalestineRoleplayEvents() {
     const eventCycle = [
         {
             id: "palestine36_shared_clinic",
-            title: "A Local Clinic Requests Shared Supplies",
-            desc: "A neighborhood clinic serving residents from nearby communities reports a shortage of basic supplies. Organizers must decide whether to pool scarce funds or reserve them for their own services.",
+            category: "SIMULATED COMMUNITY DISPATCH",
+            title: "A Clinic's Shelves Are Running Low",
+            desc: "The clinic serves families from nearby neighborhoods, but its cupboard is nearly bare. Organizers must decide whether to pool scarce funds for shared care or keep them for their own community's services.",
             choices: [
                 { text: `Contribute to shared medical relief (${formatCampaignMoney(applyDifficultyCost(0.2))})`, delayedEffectType: 'services', act: () => resolvePalestineRoleplayChoice("fundClinic") },
                 { text: "Reserve funds for our own services", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
@@ -720,8 +721,9 @@ function processPalestineRoleplayEvents() {
         },
         {
             id: "palestine36_labor_stoppage",
-            title: "Workers Debate a Local Stoppage",
-            desc: "Workers at a major local employer debate a short stoppage over wages and safety. Community organizers weigh solidarity against the cost of disrupting trade and daily services.",
+            category: "SIMULATED COMMUNITY DISPATCH",
+            title: "Workers Weigh a Stoppage",
+            desc: "At a local workplace, workers are debating a short stoppage over wages and safety. Organizers weigh solidarity with them against the disruption to trade and everyday services.",
             choices: [
                 { text: "Support the workers' stoppage", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("supportWorkers") },
                 { text: "Mediate and keep essential services running", delayedEffectType: 'trust', act: () => resolvePalestineRoleplayChoice("mediateWorkers") }
@@ -729,8 +731,9 @@ function processPalestineRoleplayEvents() {
         },
         {
             id: "palestine36_mandate_petition",
-            title: "The Mandate Commission Invites Petitions",
-            desc: "A public commission is collecting testimony about representation, local services, and security. The invitation offers a formal channel, but organizers disagree about its likely value.",
+            category: "SIMULATED COMMUNITY DISPATCH",
+            title: "A Commission Opens Its Door to Petitions",
+            desc: "A public commission is hearing testimony on representation, local services, and security. A formal hearing offers a chance to be heard, though organizers disagree over what it may change.",
             choices: [
                 { text: "Prepare a civic petition", delayedEffectType: 'influence', act: () => resolvePalestineRoleplayChoice("petitionCommission") },
                 { text: "Decline and focus on local organizing", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
@@ -738,8 +741,9 @@ function processPalestineRoleplayEvents() {
         },
         {
             id: "palestine36_shared_market",
-            title: "Neighbors Propose a Shared Market Agreement",
-            desc: "Local traders ask community representatives to coordinate civilian access to the market and protect the flow of essential goods during a tense period.",
+            category: "SIMULATED COMMUNITY DISPATCH",
+            title: "Traders Seek a Shared Market Arrangement",
+            desc: "Local traders ask community representatives to coordinate civilian access to the market and keep essential goods moving through a tense period.",
             choices: [
                 { text: "Support the joint civilian agreement", delayedEffectType: 'trust', act: () => resolvePalestineRoleplayChoice("jointMarket") },
                 { text: "Keep separate community arrangements", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("declineJointMarket") }
@@ -747,29 +751,32 @@ function processPalestineRoleplayEvents() {
         },
         {
             id: "palestine36_school_fund",
-            title: "A School Committee Requests Support",
-            desc: "Teachers and parents request help keeping classes open while household incomes and public services are under strain. This is a modeled local dilemma, not a documented named event.",
+            category: "SIMULATED COMMUNITY DISPATCH",
+            title: "A School Committee Appeals for Help",
+            desc: "Teachers and parents are trying to keep classes open as household incomes and public services come under strain. This is a modeled dilemma, not a documented event.",
             choices: [
-                { text: "Provide a small shared grant", consequenceText: "Modeled immediate cost; civic relief and trust improve.", delayedEffectType: 'services', act: () => resolvePalestineRoleplayChoice("fundClinic") },
-                { text: "Ask local associations to coordinate support", consequenceText: "Modeled organization improves; no immediate grant is spent.", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("supportWorkers") }
+                { text: "Provide a small shared grant", consequenceText: "A small grant is spent now; modeled relief and trust improve.", delayedEffectType: 'services', act: () => resolvePalestineRoleplayChoice("fundClinic") },
+                { text: "Ask local associations to coordinate support", consequenceText: "Local organizing improves in the model; no grant is spent now.", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("supportWorkers") }
             ]
         },
         {
             id: "palestine36_transport_disruption",
-            title: "Transport Disruption Affects Essential Goods",
-            desc: "Merchants and residents report delays affecting food and household supplies. Organizers weigh public coordination against limited funds. This scenario is illustrative, not a claim about a specific dated incident.",
+            category: "SIMULATED COMMUNITY DISPATCH",
+            title: "Disrupted Journeys Delay Essential Goods",
+            desc: "Merchants and residents report delays to food and household supplies. Organizers must weigh public coordination against scarce funds. This is an illustrative scenario, not a claim about a specific dated event.",
             choices: [
-                { text: "Coordinate civilian market access", consequenceText: "Modeled trust and access improve; requires cooperation.", delayedEffectType: 'trust', act: () => resolvePalestineRoleplayChoice("jointMarket") },
-                { text: "Focus resources on our own district network", consequenceText: "Modeled organization improves while intercommunal trust may not.", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
+                { text: "Coordinate civilian market access", consequenceText: "The model favors trust and access if the communities cooperate.", delayedEffectType: 'trust', act: () => resolvePalestineRoleplayChoice("jointMarket") },
+                { text: "Focus resources on our own district network", consequenceText: "Local organization gains in the model, though trust between communities may not.", delayedEffectType: 'organization', act: () => resolvePalestineRoleplayChoice("protectOwnFunds") }
             ]
         },
         {
             id: "palestine36_mandate_arrest_report",
-            title: "Reports of Detention Reach Community Organizers",
-            desc: "Families ask organizers to help locate detainees and communicate with Mandate officials. Details are uncertain in this fictionalized event; it does not represent a sourced historical incident.",
+            category: "SIMULATED COMMUNITY DISPATCH",
+            title: "Families Seek News of Detainees",
+            desc: "Families ask organizers to help locate detainees and reach Mandate officials. This fictionalized scenario is not a sourced account of a particular historical incident.",
             choices: [
-                { text: "Document reports and seek legal assistance", consequenceText: "Modeled political capacity improves; use restrained reporting.", delayedEffectType: 'influence', act: () => resolvePalestineRoleplayChoice("petitionCommission") },
-                { text: "Prioritize family relief and verified information", consequenceText: "Modeled relief and trust improve.", delayedEffectType: 'services', act: () => resolvePalestineRoleplayChoice("fundClinic") }
+                { text: "Document reports and seek legal assistance", consequenceText: "Careful reporting strengthens modeled political capacity.", delayedEffectType: 'influence', act: () => resolvePalestineRoleplayChoice("petitionCommission") },
+                { text: "Prioritize family relief and verified information", consequenceText: "The model shows a modest gain in relief and trust.", delayedEffectType: 'services', act: () => resolvePalestineRoleplayChoice("fundClinic") }
             ]
         }
     ];
@@ -786,13 +793,13 @@ function processPalestineRoleplayEvents() {
         ...(province ? {
             provinceId: province.id,
             title: `${template.title} — ${province.name}`,
-            desc: `${template.desc} This simulated report is localized to ${province.name}; it is not a claim about a specific historical incident.`
+            desc: `${template.desc} This dispatch is set in ${province.name}; it does not describe a specific historical incident.`
         } : {}),
         choices: template.choices.map(choice => ({
             ...choice,
             consequenceText: [
                 choice.consequenceText,
-                `A small modeled ${delayedEffectLabels[choice.delayedEffectType]} follow-up is scheduled in two months.`
+                `A small follow-up effect on ${delayedEffectLabels[choice.delayedEffectType]} is due in two months.`
             ].filter(Boolean).join(' ')
         }))
     };

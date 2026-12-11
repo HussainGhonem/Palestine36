@@ -98,8 +98,8 @@ function completeCampaignAction(snapshot) {
     const changes = getCampaignActionChanges(restoredBefore);
     const effects = changes.length
         ? changes.join('; ')
-        : 'No tracked meter changed immediately; this choice may affect later events.';
-    text.textContent = `After ${snapshot.label}: ${effects}. Because you chose this, the results are recorded in the campaign. Undo is available until time advances, another action is taken, or the page is reloaded.`;
+        : 'Nothing shifted at once, but this decision may shape what comes next';
+    text.textContent = `You chose ${snapshot.label}. ${effects}. You can undo this decision until the calendar advances, you take another action, or reload the page.`;
     lastCampaignUndo = snapshot;
     lastCampaignUndo.expectedState = serializeGameState(game);
     feedback.hidden = false;
@@ -116,7 +116,7 @@ function undoLastCampaignAction() {
     const snapshot = lastCampaignUndo;
     if (JSON.stringify(serializeGameState(game)) !== JSON.stringify(snapshot.expectedState)) {
         dismissCampaignActionFeedback();
-        log('Undo expired because the campaign changed after that action.');
+        log('The chance to undo has passed because the campaign has moved on.');
         return;
     }
     const restored = deserializeGameState(snapshot.state);
@@ -142,7 +142,7 @@ function undoLastCampaignAction() {
         const eventModal = document.getElementById('event-modal');
         if (eventModal) eventModal.style.display = 'none';
     }
-    log(`Undid campaign action: ${snapshot.label}.`);
+    log(`You set aside "${snapshot.label}" and restored the campaign to how it was.`);
     if (typeof saveGame === 'function') saveGame();
 }
 
@@ -153,16 +153,16 @@ function clearCampaignUndo() {
 }
 
 const tutorialSteps = [
-    { view: 'overview', title: '1. Start with the Bulletin', text: 'The Bulletin is your home screen for headlines, dates, objectives, and campaign status. Documented events are distinguished from modeled reports and alternate-history choices.' },
-    { view: 'overview', title: '2. The nine views', text: 'Bulletin: updates and events. Leadership: continuity and leaders. Politics: organizations and modeled support. Resources: funds and community works. Districts: local stats and actions. Organization: campaign initiatives. Networks: community reporting and information sharing. Regional Contacts: political delegations and civic meetings. Chronicle: dated milestones and campaign history. You can ignore most views at first; start with the Bulletin, Districts, and Resources.' },
-    { view: 'map', title: '3. Districts', text: 'Select a district to inspect its modeled population, infrastructure, support, unrest, recent actions, and localized campaign reports. Each district allows one local action per month. The map uses simplified gameplay regions and a 1946 outline, not verified 1936 administrative borders.' },
-    { view: 'economy', title: '4. Resources', text: 'Committee funds are the spendable pool. GDP, debt, and other financial values are modeled estimates, not audited historical accounts. Check costs before funding an initiative.' },
-    { view: 'factions', title: '5. Politics', text: 'Use this view to see political organizations, modeled support, and campaign capacity. These values are not historical polling. Your choices can change them and affect later options.' },
-    { view: 'intel', title: '6. Networks', text: 'Fund community reporting to strengthen information and organizing or relief capacity; sharing information supports trust and political influence. These are modeled civic networks, not omniscient intelligence or covert operations.' },
-    { view: 'diplomacy', title: '7. Regional Contacts', text: 'Choose a regional contact for a modeled political delegation, or convene an intercommunal civic meeting. Actions change a contact index or community trust, not sovereign diplomacy or guaranteed recognition.' },
-    { view: 'overview', title: '8. Events and time', text: 'Advance a day or month to move the campaign. Historical milestones are recorded on their documented dates. Choices attached to them and later consequences are simulations. Resolve a dispatch before advancing.' },
-    { view: 'overview', title: '9. Objectives and endings', text: 'At the August 1937 review, each perspective is assessed on support, organizing or relief, and intercommunal trust. Losing leadership continuity ends the campaign earlier. The closing summary records your choices and compares the campaign with the historical timeline; it does not claim to change history.' },
-    { view: 'overview', title: '10. The ten header stats', text: 'Funds are spendable; modeled local economy (GDP) and debt are context, not cash. Currency shows the unit. Modeled legitimacy, stability, and approval describe campaign conditions, not historical polling. Mandate response is a simplified model. Political standing measures leadership influence. Leadership strain is an abstract game meter. The victory check uses support, organization or relief, and trust—not every header stat. None of these meters is a historical measurement.' }
+    { view: 'overview', title: '1. Start with the Bulletin', text: 'Begin with the Bulletin. It gathers the dated record, campaign objectives, and latest dispatches in one place. Documented milestones are kept distinct from modeled reports and alternate-history choices.' },
+    { view: 'overview', title: '2. The nine views', text: 'There is a lot to explore, but you need not learn every panel before you begin. Bulletin brings the latest news; Leadership follows continuity; Politics tracks organizations and modeled support; Resources holds funds and public works; Districts offers local actions; Organization and Networks cover civic initiatives and reporting; Regional Contacts handles modeled delegations and civic meetings; Chronicle keeps dated milestones and your campaign story. Start with the Bulletin, Districts, and Resources.' },
+    { view: 'map', title: '3. Districts', text: 'Choose a district to see its modeled population, infrastructure, support, unrest, and recent reports. Each district allows one local action per month. The map groups gameplay areas and uses a 1946 outline; it is not a verified map of 1936 administrative borders.' },
+    { view: 'economy', title: '4. Resources', text: 'Your committee can spend its funds; the other financial figures are estimates for this scenario, not audited historical accounts. Check the cost before you commit.' },
+    { view: 'factions', title: '5. Politics', text: 'Political organizations and support are represented through game indicators, not historical polling. Your decisions can shift those indicators and open or close later options.' },
+    { view: 'intel', title: '6. Networks', text: 'Community reporting helps organizers share information; information sharing can strengthen trust and political influence. These are modeled civic networks—not all-seeing intelligence or covert operations.' },
+    { view: 'diplomacy', title: '7. Regional Contacts', text: 'Regional contacts let you send a modeled delegation or convene an intercommunal civic meeting. These acts can shift a contact index or local trust; they do not represent sovereign diplomacy or guarantee recognition.' },
+    { view: 'overview', title: '8. Events and time', text: 'Move the calendar by a day or month to continue the campaign. Documented milestones appear on their historical dates; the choices and later consequences are simulated. A dispatch must be resolved before time can move again.' },
+    { view: 'overview', title: '9. Objectives and endings', text: 'At the August 1937 review, the campaign is measured by support, organizing or relief, and intercommunal trust. The campaign can end sooner if leadership continuity is lost. Your closing summary records your choices and sets this run beside the historical timeline; it does not rewrite it.' },
+    { view: 'overview', title: '10. The ten header stats', text: 'A quick guide to the figures above: funds can be spent; GDP and debt are context, not cash; currency names the unit. Legitimacy, stability, approval, and Mandate response are simplified campaign indicators. Political standing reflects leadership influence; leadership strain is an abstract game measure. The review looks at support, organization or relief, and trust—not every number on the screen. None is a historical measurement.' }
 ];
 let tutorialIndex = 0;
 

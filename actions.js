@@ -362,7 +362,8 @@ function launchPalestinianOperation(operationId, provinceId) {
         provinceName: province.name,
         duration: operation.duration,
         monthsRemaining: operation.duration,
-        progress: 0
+        progress: 0,
+        startedAt: game.date.toISOString()
     });
     recordPalestineConduct(operation.name, operationId === "outpostRaid" ? 55 : 60);
     log(`ALTERNATE HISTORY: ${operation.name} begins in ${province.name}; expected duration ${operation.duration} month(s).`);

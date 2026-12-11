@@ -12,6 +12,7 @@ function simulateDay(suppressDailyRender = false) {
         game.date = new Date(game.date || Date.now());
     }
     game.date.setDate(game.date.getDate() + 1);
+    updatePalestinianOperationProgress();
 
     if (typeof processPalestineHistoricalTimeline === 'function') processPalestineHistoricalTimeline();
 
@@ -21,6 +22,7 @@ function simulateDay(suppressDailyRender = false) {
     }
 
     if (game.date.getDate() !== 25) {
+        if (!game.activeEvent) simulatePalestinianOperations();
         if (!suppressDailyRender) {
             saveGame();
             updateUI();
@@ -329,7 +331,7 @@ function simulateRevolutionClashes() {
 
     const investmentEffects = getPublicInvestmentEffects();
     const governmentMorale = Math.max(0.55, Math.min(1.25, 0.75 + (Number(r.mandateMorale ?? r.governmentResponse) || 0) / 300));
-    const mandateEquipment = Math.max(0, Number(game.diplomacy?.find(power => power.id === "britain")?.militaryStrength) || 90);
+    const mandateEquipment = Math.max(0, Number(game.diplomacy?.powers?.find(power => power.id === "britain")?.militaryStrength) || 90);
     const governmentStrength = palestineScenario
         ? Math.max(0.25, (Number(r.mandateSecurityStrength) || 0) / 100 * (0.8 + mandateEquipment / 300) * governmentMorale)
         : Math.max(0.25, ((m.readiness || 0) + (m.equipment || 0) + (m.armyPower || 0)) / 300 * Math.max(0.35, Math.min(1.15, investmentEffects.militaryRatio)));
@@ -453,7 +455,7 @@ function estimatePalestinianOperationLosses(operation, success, province) {
     const r = game.revolution;
     const activeRebels = Math.max(0, (Number(r.armedManpower) || 0) - (Number(r.woundedRebels) || 0));
     const activeMandate = Math.max(0, Number(r.mandateSecurityManpower) || 0);
-    const mandateEquipment = Math.max(0, Number(game.diplomacy?.find(power => power.id === "britain")?.militaryStrength) || 90);
+    const mandateEquipment = Math.max(0, Number(game.diplomacy?.powers?.find(power => power.id === "britain")?.militaryStrength) || 90);
     const rebelTechnology = 1 + Math.min(0.12, (Number(game.technology?.military) || 0) * 0.02);
     const mandateMorale = Math.max(0.55, Math.min(1.25, 0.75 + (Number(r.mandateMorale ?? r.governmentResponse) || 0) / 300));
     const mandateStrength = Math.max(0.3, (Number(r.mandateSecurityStrength) || 0) / 100 * (0.8 + mandateEquipment / 300) * mandateMorale);
@@ -477,13 +479,53 @@ function estimatePalestinianOperationLosses(operation, success, province) {
     return { rebels: Math.min(rebelEngaged, rebelLosses), mandate: Math.min(mandateEngaged, mandateLosses) };
 }
 
+function getPalestinianOperationCompletionDate(operation) {
+    const duration = Math.max(1, Number(operation.duration) || 1);
+    let startedAt = new Date(operation.startedAt);
+    if (!Number.isFinite(startedAt.getTime())) {
+        startedAt = new Date(game.date);
+        const savedProgress = Math.max(0, Math.min(99, Number(operation.progress) || 0));
+        const elapsedDays = savedProgress >= 99
+            ? duration * 31
+            : Math.round(duration * 31 * savedProgress / 100);
+        startedAt.setDate(startedAt.getDate() - elapsedDays);
+        operation.startedAt = startedAt.toISOString();
+    }
+
+    const firstResolution = new Date(startedAt);
+    firstResolution.setDate(25);
+    if (startedAt.getDate() >= 25) firstResolution.setMonth(firstResolution.getMonth() + 1);
+    const completionDate = new Date(firstResolution);
+    completionDate.setMonth(completionDate.getMonth() + duration - 1);
+    return { startedAt, completionDate };
+}
+
+function updatePalestinianOperationProgress() {
+    if (game.theme?.id !== "palestine-1936" || !game.revolution?.revolutionDeclared) return;
+    const activeOperations = game.revolution?.activeOperations;
+    if (!Array.isArray(activeOperations) || !activeOperations.length) return;
+
+    activeOperations.forEach(operation => {
+        const { startedAt, completionDate } = getPalestinianOperationCompletionDate(operation);
+        const totalDuration = completionDate.getTime() - startedAt.getTime();
+        const elapsed = new Date(game.date).getTime() - startedAt.getTime();
+        operation.progress = totalDuration > 0
+            ? Math.min(99, Math.max(0, Math.floor(elapsed / totalDuration * 100)))
+            : 0;
+    });
+}
+
 function simulatePalestinianOperations() {
     if (game.theme?.id !== "palestine-1936" || !game.revolution?.revolutionDeclared) return;
     const revolution = game.revolution;
     const activeOperations = Array.isArray(revolution.activeOperations) ? revolution.activeOperations : [];
     if (!activeOperations.length) return;
+    updatePalestinianOperationProgress();
 
     const operation = activeOperations[0];
+    const { completionDate } = getPalestinianOperationCompletionDate(operation);
+    if (game.date < completionDate) return;
+
     const province = game.provinces.find(candidate => String(candidate.id) === String(operation.provinceId));
     if (!province) {
         revolution.activeOperations = activeOperations.slice(1);
@@ -491,10 +533,7 @@ function simulatePalestinianOperations() {
         return;
     }
 
-    operation.duration = Math.max(1, Number(operation.duration) || 1);
-    operation.monthsRemaining = Math.max(0, (Number(operation.monthsRemaining) || operation.duration) - 1);
-    operation.progress = Math.min(100, Math.round((1 - operation.monthsRemaining / operation.duration) * 100));
-    if (operation.monthsRemaining > 0) return;
+    operation.monthsRemaining = 0;
 
     const successChance = Math.max(0.35, Math.min(0.8,
         0.4 +
@@ -1551,8 +1590,9 @@ function simulatePalestineNPCPolitics() {
         character.memory ||= [];
         character.memory.push({ year: game.date.getFullYear(), delta: 1, reason: action });
         if (character.memory.length > 12) character.memory.shift();
-        log(`NPC CAMPAIGN: ${character.name} ${action}; ${effect}.`);
-        game.monthActions.push({ headline: `${character.name.toUpperCase()} ACTS`, lead: `${character.name} ${action}; ${effect}.` });
+        const report = `Local reports say ${character.name} ${action}; ${effect}.`;
+        log(report);
+        game.monthActions.push({ headline: `${character.name.toUpperCase()} IN THE NEWS`, lead: report });
     });
 }
 function simulateMarriageMarket() {
